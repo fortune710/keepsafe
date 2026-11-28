@@ -2,7 +2,7 @@ import { ReplayScreenShield } from '@/components/replay-screen-shield';
 import { isReplaySafeNavigatorScreen } from '@/lib/analytics/replay';
 import { Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { GlassSurface } from '@/components/glass-surface';
 import { getFocusedRouteNameFromRoute } from 'expo-router/react-navigation';
 import { PlatformPressable } from 'expo-router/react-navigation';
 import { Colors } from '@/lib/constants';
@@ -56,7 +56,7 @@ export default function TabsLayout() {
         tabBarStyle: TAB_BAR_STYLE,
         tabBarBackground: () => (
           <View style={StyleSheet.absoluteFill}>
-            <BlurView
+            <GlassSurface
               intensity={95}
               tint="light"
               experimentalBlurMethod="dimezisBlurView"

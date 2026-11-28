@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { BlurView } from 'expo-blur';
+import { GlassSurface } from '@/components/glass-surface';
 import { Colors } from '@/lib/constants';
 
 interface MonthlyDumpVideoSlideProps {
@@ -37,9 +37,9 @@ export default function MonthlyDumpVideoSlide({ url }: MonthlyDumpVideoSlideProp
       <View style={styles.videoContainer}>
         <VideoView player={player} style={styles.media} contentFit="cover" />
         {isLoading ? (
-          <BlurView intensity={48} tint="dark" style={styles.loadingOverlay}>
+          <GlassSurface intensity={48} tint="dark" style={styles.loadingOverlay}>
             <ActivityIndicator size="large" color="white" />
-          </BlurView>
+          </GlassSurface>
         ) : null}
       </View>
     );

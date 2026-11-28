@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { BlurView } from 'expo-blur';
+import { GlassSurface } from '@/components/glass-surface';
 import { LinearGradient } from 'expo-linear-gradient';
 import { X, Sticker, UserPlus2, Check, Hourglass, ArrowLeftRight } from 'lucide-react-native';
 import { DiaryIcon } from '@/components/icons/diary-icon';
@@ -523,7 +523,7 @@ export default function DetailsScreen() {
         <BackButton onPress={() => router.back()} />
 
         <View style={styles.modeButtons}>
-          <BlurView intensity={90} tint="light" style={styles.modeButtonsBlur} />
+          <GlassSurface intensity={90} tint="light" style={styles.modeButtonsBlur} />
           <View style={styles.modeButtonsSheen} pointerEvents="none" />
           <View style={styles.modeButtonsBorder} pointerEvents="none" />
 
@@ -689,7 +689,7 @@ export default function DetailsScreen() {
       >
         <View style={styles.diarySheetBody}>
           <View style={styles.diarySheetHeader}>
-            <BlurView intensity={80} tint="light" style={StyleSheet.absoluteFill} pointerEvents="none" />
+            <GlassSurface intensity={80} tint="light" style={StyleSheet.absoluteFill} pointerEvents="none" />
             <Text style={styles.sheetTitle}>Choose a diary</Text>
             <TouchableOpacity
               style={styles.sheetCloseButton}
@@ -732,7 +732,7 @@ export default function DetailsScreen() {
       <BottomSheet visible={activeSheet === 'timeCapsule'} onClose={() => setActiveSheet(null)} height="55%" maxHeight="55%">
         <View style={styles.diarySheetBody}>
           <View style={styles.diarySheetHeader}>
-            <BlurView intensity={80} tint="light" style={StyleSheet.absoluteFill} pointerEvents="none" />
+            <GlassSurface intensity={80} tint="light" style={StyleSheet.absoluteFill} pointerEvents="none" />
             <Text style={styles.sheetTitle}>Time Capsule</Text>
             <TouchableOpacity style={styles.sheetCloseButton} onPress={() => setActiveSheet(null)} accessibilityRole="button" accessibilityLabel="Close time capsule settings" hitSlop={12}>
               <X color="#64748B" size={20} />
