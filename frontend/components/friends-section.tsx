@@ -1,11 +1,11 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { Image } from 'expo-image';
 import { Users } from 'lucide-react-native';
 import { UsersIcon } from './icons/users-icon';
 import FriendItem, { Friend } from './friend-item';
 import { FRIENDSHIP_STATUS } from '@/constants/supabase';
-import Badge from './ui/badge';
-import { verticalScale } from 'react-native-size-matters';
+import { scale, verticalScale } from 'react-native-size-matters';
 
 interface FriendsSectionProps {
   friends: Friend[];
@@ -48,10 +48,15 @@ export default function FriendsSection({
 
   if (filteredFriends.length === 0 && searchQuery) {
     return (
-      <View style={styles.emptyState}>
-        <Users color="#94A3B8" size={48} />
-        <Text style={styles.emptyText}>No friends found</Text>
-        <Text style={styles.emptySubtext}>Try searching with a different name or email</Text>
+      <View style={[styles.searchEmptyState, { paddingBottom: bottomPadding }]}>
+        <Image
+          source={require('@/assets/illustrations/empty-friends-search.png')}
+          style={styles.searchEmptyIllustration}
+          contentFit="contain"
+          accessible={false}
+        />
+        <Text style={styles.searchEmptyText}>No friends found</Text>
+        <Text style={styles.searchEmptySubtext}>Try searching with a different name or email.</Text>
       </View>
     );
   }
@@ -120,8 +125,30 @@ export default function FriendsSection({
 }
 
 const styles = StyleSheet.create({
-  connectedBadge: { marginLeft: 5, backgroundColor: "#10B981" },
-  pendingBadge: { marginLeft: 5, backgroundColor: "#F59E0B" },
+  searchEmptyState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 32,
+  },
+  searchEmptyIllustration: {
+    width: scale(150),
+    height: scale(150),
+    marginBottom: verticalScale(12),
+  },
+  searchEmptyText: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#1E293B',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  searchEmptySubtext: {
+    fontSize: 16,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 22,
+  },
   container: {
     flex: 1,
   },
