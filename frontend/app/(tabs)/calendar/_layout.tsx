@@ -7,6 +7,7 @@ export default function CalendarLayout() {
         name="index"
       />
       <Stack.Screen name="day" />
+      <Stack.Screen name="progress" />
     </Stack>
   );
 }

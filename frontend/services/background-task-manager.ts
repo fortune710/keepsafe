@@ -5,6 +5,8 @@ import { MediaCapture } from '@/types/media';
 import { convertToArrayBuffer, getContentType, getFileExtension, getTimefromTimezone } from '@/lib/utils';
 import { RenderedMediaCanvasItem } from '@/types/capture';
 import { deviceStorage } from './device-storage';
+import { XpService } from './xp-service';
+import { scheduleStreakReminder } from './streak-reminder';
 import { EntryService } from './entry-service';
 import { TimeCapsuleService } from './time-capsule-service';
 import { TimeCapsuleDraft } from '@/components/capture/time-capsule-config';
@@ -202,6 +204,9 @@ const processEntry = async (data: EntryProcessingData): Promise<{ success: boole
       }
     }
 
+    void XpService.refresh(data.userId).then(cache => {
+      if (cache.snapshot?.current_streak) return scheduleStreakReminder(data.userId, cache.snapshot.current_streak, cache.snapshot.time_zone ?? 'UTC');
+    }).catch(() => undefined);
     try {
       await rememberLastUsedDiary(data.userId, data.diaryId || data.userId);
     } catch (error) {
@@ -288,7 +293,11 @@ export async function startForegroundQueueProcessor(): Promise<void> {
       try {
         logger.info('Processing entry in foreground:', next.entryId);
         const result = await processEntry(next);
-        if (!result.success && next.timeCapsule) continue;
+        if (!result.success) {
+          // Keep transient failures in the persisted queue and keep their XP provisional.
+          if (!/invalid|not authorized|permission denied/i.test(result.error || '')) continue;
+          await XpService.discard(next.userId, next.entryId).catch(() => undefined);
+        }
         const queue = await loadQueue();
         await saveQueue(queue.filter((item) => item.idempotencyKey !== next!.idempotencyKey));
       } catch (err) {
@@ -318,6 +327,7 @@ export async function scheduleEntryProcessing(data: EntryProcessingData): Promis
     queue.push(data);
     await saveQueue(queue);
     console.log('Queued entry for processing:', data.entryId);
+    await XpService.estimate(data.userId, data.entryId).catch(() => undefined);
 
     // Mark entry as pending in storage immediately
     await deviceStorage.updateEntry(data.userId, data.entryId, {
@@ -364,5 +374,6 @@ export async function retryEntryProcessing(data: EntryProcessingData): Promise<v
     queue.push(data);
     await saveQueue(queue);
   }
+  await XpService.estimate(data.userId, data.entryId).catch(() => undefined);
   void startForegroundQueueProcessor();
 }

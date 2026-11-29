@@ -11,6 +11,21 @@ export type Json =
 export interface Database {
   public: {
     Tables: {
+      user_xp: {
+        Row: { user_id: string; total_xp: number; time_zone: string | null; progression_version: number; version: number; acknowledged_milestone: number; entry_count: number; acknowledged_entry_milestone: number; updated_at: string }
+        Insert: { user_id: string; total_xp?: number; time_zone?: string | null; progression_version?: number; version?: number; acknowledged_milestone?: number; entry_count?: number; acknowledged_entry_milestone?: number; updated_at?: string }
+        Update: { total_xp?: number; time_zone?: string | null; progression_version?: number; version?: number; acknowledged_milestone?: number; entry_count?: number; acknowledged_entry_milestone?: number; updated_at?: string }
+      }
+      xp_awards: {
+        Row: { entry_id: string; user_id: string; awarded_xp: number; awarded_at: string }
+        Insert: { entry_id: string; user_id: string; awarded_xp: number; awarded_at?: string }
+        Update: never
+      }
+      xp_milestones: {
+        Row: { progression_version: number; milestone: number; name: string; threshold: number }
+        Insert: { progression_version: number; milestone: number; name: string; threshold: number }
+        Update: never
+      }
       profiles: {
         Row: {
           id: string
@@ -533,9 +548,16 @@ export interface Database {
       }
     }
     Views: {
-      [_ in never]: never
+      visible_entries: {
+        Row: Pick<Database['public']['Tables']['entries']['Row'], 'id' | 'user_id' | 'type' | 'content_url' | 'created_at'>;
+        Relationships: [];
+      };
     }
     Functions: {
+      acknowledge_entry_milestone: {
+        Args: { p_user_id: string; p_milestone: number };
+        Returns: undefined;
+      };
       rpc_verify_and_update_phone: {
         Args: {
           p_user_id: string;

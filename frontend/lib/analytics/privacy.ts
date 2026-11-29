@@ -10,7 +10,7 @@ const SCREENS = new Set([
   '/settings/legal', '/settings/notifications', '/settings/privacy',
   '/settings/profile', '/settings/storage', '/dreamscape', '/report-entry',
   '/search', '/social', '/not-found', '/invite/[id]', '/monthly-dumps/[month]',
-  '/time-capsule-reveal/[entryId]',
+  '/time-capsule-reveal/[entryId]', '/milestone-celebration', '/entry-milestone-celebration',
 ]);
 
 export function screenName(path: string): string | null {

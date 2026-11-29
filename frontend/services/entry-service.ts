@@ -2,7 +2,6 @@ import { supabase } from '@/lib/supabase';
 import { TABLES } from '@/constants/supabase';
 import { Database } from '@/types/database';
 import { deviceStorage } from './device-storage';
-import { StreakService } from './streak-service';
 
 type Entry = Database['public']['Tables']['entries']['Row'];
 type EntryInsert = Database['public']['Tables']['entries']['Insert'];
@@ -58,16 +57,6 @@ export class EntryService {
       }
 
       const entry = data as Entry;
-
-      // Update streak tracking
-      if (entry && entry.created_at) {
-        try {
-          const currentStreakData = await StreakService.loadStreakData(userId);
-          await StreakService.updateStreak(userId, new Date(entry.created_at), currentStreakData);
-        } catch (error) {
-          console.error('Failed to update streak:', error);
-        }
-      }
 
       return { success: true, data: entry };
     } catch (error) {

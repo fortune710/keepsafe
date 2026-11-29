@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { PushNotificationService } from "@/services/push-notification-service"
 import { useAuthContext } from '@/providers/auth-provider';
 
+export const unstable_settings = { initialRouteName: 'index' };
 
 export default function CaptureLayout() {
   // Initialize push notifications
@@ -23,11 +24,12 @@ export default function CaptureLayout() {
   }, [expoPushToken, error, profile?.id]);
 
   return (
-    <Stack screenOptions={{
+    <Stack initialRouteName="index" screenOptions={{
       headerShown: false,
       animation: 'fade_from_bottom',
       animationDuration: 350,
     }}>
+      <Stack.Screen name="index" />
       <Stack.Screen name="details" />
     </Stack>
   );

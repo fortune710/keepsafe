@@ -4,6 +4,7 @@
 export const TABLES = {
   PROFILES: 'profiles',
   ENTRIES: 'entries',
+  VISIBLE_ENTRIES: 'visible_entries',
   FRIENDSHIPS: 'friendships',
   ENTRY_SHARES: 'entry_shares',
   INVITES: 'invites',
@@ -13,6 +14,9 @@ export const TABLES = {
   NOTIFICATION_SETTINGS: 'notification_settings',
   PRIVACY_SETTINGS: 'privacy_settings',
   USER_STREAKS: 'user_streaks',
+  USER_XP: 'user_xp',
+  XP_AWARDS: 'xp_awards',
+  XP_MILESTONES: 'xp_milestones',
   PHONE_NUMBER_UPDATES: 'phone_number_updates',
   ENTRY_REPORTS: 'entry_reports',
   MONTHLY_DUMPS: 'monthly_dumps',

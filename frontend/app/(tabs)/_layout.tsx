@@ -97,9 +97,17 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="capture"
+        listeners={({ navigation }) => ({
+          tabPress: (event) => {
+            event.preventDefault();
+            navigation.navigate('capture', { screen: 'index' });
+          },
+        })}
         options={({ route }) => {
           const focusedRouteName = getFocusedRouteNameFromRoute(route) ?? 'index';
           return {
+            popToTopOnBlur: true,
+            tabBarAccessibilityLabel: 'Capture',
             tabBarIcon: ({ color, focused }) => (
               <View style={[styles.tabIconWrapper, focused && styles.tabIconWrapperActive]}>
                 <CaptureIcon color={typeof color === 'string' ? color : Colors.textMuted} size={TAB_ICON_SIZE} />

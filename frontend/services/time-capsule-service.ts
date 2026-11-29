@@ -4,7 +4,6 @@ import { Database } from '@/types/database';
 import { TimeCapsuleWithEntry, TimeCapsuleDraft } from '@/types/time-capsule';
 import { logger } from '@/lib/logger';
 import { posthog } from '@/constants/posthog';
-import { StreakService } from './streak-service';
 import { capsuleDraftSchema, capsuleEntrySchema, saveOpenedCapsuleSchema } from '@/lib/validations/time-capsules';
 import { z } from 'zod';
 
@@ -49,10 +48,6 @@ export class TimeCapsuleService {
       return { success: false, error: 'Failed to save time capsule' };
     }
     if (data.created) {
-      try {
-        const streak = await StreakService.loadStreakData(entry.user_id);
-        await StreakService.updateStreak(entry.user_id, new Date(data.entry.created_at), streak);
-      } catch (error) { logger.warn('Unable to update streak', error); }
       posthog.capture('time_capsule_created', { reveal_type: draft.revealType });
     }
     return { success: true, data: data.entry };
