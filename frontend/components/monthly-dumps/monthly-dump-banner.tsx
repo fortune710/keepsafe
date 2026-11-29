@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { GlassSurface } from '@/components/glass-surface';
 import { Play } from 'lucide-react-native';
 import { SparklesIcon } from '@/components/icons/sparkles';
 import { useRouter } from 'expo-router';
@@ -112,7 +112,7 @@ export default function MonthlyDumpBanner({ month, animationProgress }: MonthlyD
           disabled={!month}
         >
           <Animated.View style={[styles.bannerShell, bannerShapeAnimatedStyle]}>
-            <BlurView intensity={40} tint="dark" style={styles.blur}>
+            <GlassSurface intensity={40} tint="dark" style={styles.blur}>
               <View style={styles.content}>
                 <Animated.View style={[styles.iconContainer, sideButtonsAnimatedStyle]}>
                   <SparklesIcon size={iconSize} color="#C084FC" />
@@ -124,7 +124,7 @@ export default function MonthlyDumpBanner({ month, animationProgress }: MonthlyD
                   <Play size={iconSize} color="white" fill="white" />
                 </Animated.View>
               </View>
-            </BlurView>
+            </GlassSurface>
           </Animated.View>
         </TouchableOpacity>
       </Animated.View>

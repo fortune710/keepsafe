@@ -15,7 +15,7 @@ import AudioPreviewPopover from '@/components/capture/music/audio-preview-popove
 import { MusicTag } from '@/types/capture';
 import { useResponsive } from '@/hooks/use-responsive';
 import { ChevronLeft, Filter, MoreHorizontal, Pencil, Trash2 } from 'lucide-react-native';
-import { BlurView } from 'expo-blur';
+import { GlassSurface } from '@/components/glass-surface';
 import { Colors } from '@/lib/constants';
 import NewEntriesIndicator from '@/components/new-entries-indicator';
 import { useToast } from '@/hooks/use-toast';
@@ -380,7 +380,7 @@ export default function DiaryEntriesScreen() {
       {(showFilter || currentDiary) && (
         <View style={styles.headerActionsAnchor}>
           <View style={styles.headerActions}>
-            <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+            <GlassSurface intensity={90} tint="light" style={StyleSheet.absoluteFill} />
             <View style={styles.headerActionsSheen} pointerEvents="none" />
             <View style={styles.headerActionsBorder} pointerEvents="none" />
             {showFilter && (
@@ -396,7 +396,7 @@ export default function DiaryEntriesScreen() {
           </View>
           {isDiaryMenuVisible && currentDiary && (
             <View style={styles.diaryMenu}>
-              <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+              <GlassSurface intensity={90} tint="light" style={StyleSheet.absoluteFill} />
               <View style={styles.menuSheen} pointerEvents="none" />
               <Pressable style={styles.menuItem} accessibilityRole="button" onPress={() => { setIsDiaryMenuVisible(false); setIsEditDiaryVisible(true); }}>
                 <Pencil color="#475569" size={19} /><Text style={styles.menuText}>Edit Diary</Text>

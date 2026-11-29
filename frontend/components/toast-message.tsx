@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, View, Text, StyleSheet, AccessibilityInfo } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { GlassSurface } from '@/components/glass-surface';
 import { scale } from 'react-native-size-matters';
 import { CircleCheck, CircleX } from 'lucide-react-native';
 
@@ -34,7 +34,7 @@ export default function ToastMessage({ message, type, visible, title }: ToastMes
       accessibilityLiveRegion="polite"
     >
       <View style={styles.toastShadow}>
-        <BlurView intensity={65} tint="light" style={styles.toastContainer}>
+        <GlassSurface intensity={65} tint="light" style={styles.toastContainer}>
           <View style={[styles.toastContent, type === 'success' ? styles.successContainer : styles.errorContainer]}>
             {type === 'success' ? <CircleCheck color="#047857" size={22} /> : <CircleX color="#B91C1C" size={22} />}
             <View style={styles.textContainer}>
@@ -44,7 +44,7 @@ export default function ToastMessage({ message, type, visible, title }: ToastMes
               <Text style={styles.description}>{message}</Text>
             </View>
           </View>
-        </BlurView>
+        </GlassSurface>
       </View>
     </Animated.View>
   );
