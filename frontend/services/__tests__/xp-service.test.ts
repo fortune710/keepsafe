@@ -12,7 +12,7 @@ jest.mock('../device-storage', () => {
     emit: jest.fn(),
   } };
 });
-jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
+jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn(), auth: { getSession: jest.fn() } } }));
 const user = '11111111-1111-4111-8111-111111111111';
 const entry = '22222222-2222-4222-8222-222222222222';
 const otherEntry = '33333333-3333-4333-8333-333333333333';
@@ -76,4 +76,20 @@ test('queues an entry milestone acknowledgement offline and clears it only after
   expect(rpc).toHaveBeenCalledWith('acknowledge_entry_milestone', { p_user_id: user, p_milestone: 10 });
   expect(result.snapshot?.acknowledged_entry_milestone).toBe(10);
   expect(result.pendingEntryAcknowledgement).toBeUndefined();
+});
+
+test('retains an offline XP acknowledgement until the server confirms it', async () => {
+  const rpc = supabase.rpc as jest.Mock;
+  (supabase.auth.getSession as jest.Mock).mockResolvedValue({ data: { session: { user: { id: user } } } });
+  rpc.mockResolvedValueOnce({ data: snapshot(10, 100), error: null });
+  await XpService.refresh(user);
+  rpc.mockResolvedValue({ data: null, error: new Error('offline') });
+  await XpService.acknowledge(user, 1);
+  expect((await XpService.cached(user)).pendingXpAcknowledgement).toBe(1);
+  rpc.mockImplementation(async (name: string) => name === 'xp_progress'
+    ? { data: { ...snapshot(11, 100), acknowledged_milestone: 1 }, error: null }
+    : { data: null, error: null });
+  const result = await XpService.refresh(user);
+  expect(result.snapshot?.acknowledged_milestone).toBe(1);
+  expect(result.pendingXpAcknowledgement).toBeUndefined();
 });

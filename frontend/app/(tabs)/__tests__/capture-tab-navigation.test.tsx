@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text } from 'react-native';
 import { router } from 'expo-router';
-import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import TabsLayout from '../_layout';
 import CaptureLayout, { unstable_settings } from '../capture/_layout';
 
@@ -36,4 +36,15 @@ test('opening entry details directly gives it a camera screen to go back to', ()
   expect(app.getPathname()).toBe('/capture/details');
   act(() => router.back());
   expect(app.getPathname()).toBe('/capture');
+});
+
+test('returning to Capture after leaving details opens the camera', async () => {
+  const app = renderTabs('/calendar');
+  fireEvent.press(screen.getByLabelText('Capture'));
+  act(() => router.push('/capture/details'));
+  act(() => router.navigate('/calendar'));
+  await waitFor(() => expect(app.getPathname()).toBe('/calendar'));
+  fireEvent.press(screen.getByLabelText('Capture'));
+  await waitFor(() => expect(app.getPathname()).toBe('/capture'));
+  expect(screen.getByText('Camera')).toBeTruthy();
 });

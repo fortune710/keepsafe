@@ -16,6 +16,7 @@ export const xpCacheSchema = z.object({
   fetchedAt: z.number().nonnegative(),
   pending: z.record(z.string(), z.number().int().nonnegative()),
   pendingEntryAcknowledgement: entryMilestoneSchema.optional(),
+  pendingXpAcknowledgement: z.number().int().min(1).max(9).optional(),
 });
 export const xpUserIdSchema = z.string().uuid();
 export const xpTimeZoneSchema = z.string().min(1).max(128);

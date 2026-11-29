@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { supabase } from '@/lib/supabase';
 import { deviceStorage } from './device-storage';
-import { streakMultiplier } from '@/lib/xp/progression';
+import { milestoneForXp, streakMultiplier } from '@/lib/xp/progression';
 import type { EntryMilestone } from '@/lib/entry-milestones/celebration';
 import { entryMilestoneSchema, xpCacheSchema, xpSnapshotSchema, xpTimeZoneSchema, xpUserIdSchema } from '@/lib/validations/xp';
 
@@ -52,6 +52,12 @@ export const XpService = {
     xpUserIdSchema.parse(userId);
     const generation = generations.get(userId) ?? 0;
     const before = await read(userId);
+    const pendingXp = before.pendingXpAcknowledgement;
+    if (pendingXp && pendingXp > (before.snapshot?.acknowledged_milestone ?? 0)) {
+      const { data: session } = await supabase.auth.getSession();
+      if (session.session?.user.id !== userId) throw new Error('XP account mismatch');
+      await (supabase.rpc as any)('acknowledge_xp_milestone', { p_milestone: pendingXp });
+    }
     const pendingAck = before.pendingEntryAcknowledgement;
     if (pendingAck && pendingAck > (before.snapshot?.acknowledged_entry_milestone ?? 0)) {
       // Keep the acknowledgement queued until a snapshot confirms it.
@@ -70,6 +76,9 @@ export const XpService = {
       if (current.pendingEntryAcknowledgement && (snapshot.acknowledged_entry_milestone ?? 0) >= current.pendingEntryAcknowledgement) {
         delete current.pendingEntryAcknowledgement;
       }
+      if (current.pendingXpAcknowledgement && snapshot.acknowledged_milestone >= current.pendingXpAcknowledgement) {
+        delete current.pendingXpAcknowledgement;
+      }
       current.snapshot = snapshot;
       current.fetchedAt = Date.now();
       await write(userId, current);
@@ -83,10 +92,19 @@ export const XpService = {
     return this.refresh(userId);
   },
   async acknowledge(userId: string, level: number) {
-    xpUserIdSchema.parse(userId); z.number().int().min(0).max(9).parse(level);
-    const { error } = await (supabase.rpc as any)('acknowledge_xp_milestone', { p_milestone: level });
-    if (error) throw error;
-    return this.refresh(userId);
+    xpUserIdSchema.parse(userId); z.number().int().min(1).max(9).parse(level);
+    const generation = generations.get(userId) ?? 0;
+    const queued = await serialized(async () => {
+      if ((generations.get(userId) ?? 0) !== generation) throw new Error('XP account changed');
+      const cache = await read(userId);
+      if (cache.snapshot?.user_id !== userId || level > milestoneForXp(cache.snapshot.total_xp, cache.snapshot.milestones.map(item => item.threshold))) {
+        throw new Error('XP milestone has not been reached');
+      }
+      if (level <= Math.max(cache.pendingXpAcknowledgement ?? 0, cache.snapshot.acknowledged_milestone)) return false;
+      await write(userId, { ...cache, pendingXpAcknowledgement: level });
+      return true;
+    });
+    if (queued && (generations.get(userId) ?? 0) === generation) void this.refresh(userId).catch(() => undefined);
   },
   async acknowledgeEntry(userId: string, count: EntryMilestone) {
     xpUserIdSchema.parse(userId);

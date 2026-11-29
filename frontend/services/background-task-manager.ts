@@ -205,7 +205,7 @@ const processEntry = async (data: EntryProcessingData): Promise<{ success: boole
     }
 
     void XpService.refresh(data.userId).then(cache => {
-      if (cache.snapshot?.current_streak) return scheduleStreakReminder(data.userId, cache.snapshot.current_streak);
+      if (cache.snapshot?.current_streak) return scheduleStreakReminder(data.userId, cache.snapshot.current_streak, cache.snapshot.time_zone ?? 'UTC');
     }).catch(() => undefined);
     try {
       await rememberLastUsedDiary(data.userId, data.diaryId || data.userId);

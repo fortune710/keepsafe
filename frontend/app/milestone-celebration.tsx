@@ -32,9 +32,13 @@ export default function MilestoneCelebrationScreen() {
   const continueJourney = () => {
     if (continued.current) return;
     continued.current = true;
-    acknowledge.mutate(level);
-    if (router.canGoBack()) router.back();
-    else router.replace('/calendar');
+    acknowledge.mutate(level, {
+      onSuccess: () => {
+        if (router.canGoBack()) router.back();
+        else router.replace('/calendar');
+      },
+      onError: () => { continued.current = false; },
+    });
   };
 
   return (

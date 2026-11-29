@@ -169,7 +169,7 @@ export default function CalendarScreen() {
             </TouchableOpacity>
           </View>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="View journey progress" style={styles.progressCard} onPress={() => router.push('/calendar/progress')}>
-            <View><Text style={styles.progressLabel}>YOUR JOURNEY</Text><Text style={styles.progressTitle}>{snapshot ? names[level] : "Loading…"}</Text></View>
+            <View><Text style={styles.progressLabel}>YOUR JOURNEY</Text><Text style={styles.progressTitle}>{snapshot ? names[level] : xp.isPending ? "Loading…" : "Progress unavailable"}</Text></View>
             <View style={{ alignItems: 'flex-end' }}><Text style={styles.progressCount}>{snapshot ? `${snapshot.total_xp} XP` : ""}</Text><Text style={styles.progressDetail}>{!snapshot ? '' : level === 9 ? 'Journey complete' : `${thresholds[level + 1] - snapshot.total_xp} XP to ${names[level + 1]}`}</Text>{Object.keys(xp.data?.pending ?? {}).length > 0 && <Text style={styles.progressDetail}>Estimated XP pending sync</Text>}</View>
           </TouchableOpacity>
         </View>

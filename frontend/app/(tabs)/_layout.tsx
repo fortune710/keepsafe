@@ -97,6 +97,12 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="capture"
+        listeners={({ navigation }) => ({
+          tabPress: (event) => {
+            event.preventDefault();
+            navigation.navigate('capture', { screen: 'index' });
+          },
+        })}
         options={({ route }) => {
           const focusedRouteName = getFocusedRouteNameFromRoute(route) ?? 'index';
           return {

@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
 import Animated, {
-  cancelAnimation, Easing, Extrapolation, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue,
+  cancelAnimation, Easing, Extrapolation, interpolate, useAnimatedStyle, useSharedValue,
   withRepeat, withSequence, withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -34,13 +34,13 @@ type CelebrationProps = {
 /** Full-screen sequence for a confirmed milestone, with a stationary reduced-motion version. */
 export function XpCelebration({ userId, name, previousName, level, previousLevel, totalXp, passed, onContinue }: CelebrationProps) {
   const focused = useIsFocused();
-  const initialReduceMotion = useReducedMotion();
-  const [reduceMotion, setReduceMotion] = useState(initialReduceMotion);
+  const [reduceMotion, setReduceMotion] = useState(true);
+  const [motionReady, setMotionReady] = useState(false);
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
-  const [settled, setSettled] = useState(initialReduceMotion);
-  const [landed, setLanded] = useState(initialReduceMotion);
+  const [settled, setSettled] = useState(false);
+  const [landed, setLanded] = useState(false);
   const [description] = useState(() => pickMilestoneCopy(level));
-  const progress = useSharedValue(initialReduceMotion ? REVEAL_DURATION : 0);
+  const progress = useSharedValue(0);
   const floatPhase = useSharedValue(0);
   const { width, height } = useWindowDimensions();
   const size = Math.min(width - 26, Math.max(180, height * 0.42), 340);
@@ -50,18 +50,28 @@ export function XpCelebration({ userId, name, previousName, level, previousLevel
   const { palette } = next;
 
   useEffect(() => {
+    let active = true;
+    let changed = false;
+    void AccessibilityInfo.isReduceMotionEnabled().then(enabled => {
+      if (!active || changed) return;
+      setReduceMotion(enabled);
+      setMotionReady(true);
+    }).catch(() => { if (active) setMotionReady(true); });
     const appState = AppState.addEventListener('change', state => setForeground(state === 'active'));
     const preference = AccessibilityInfo.addEventListener('reduceMotionChanged', enabled => {
+      changed = true;
+      setMotionReady(true);
       setReduceMotion(enabled);
       if (enabled) {
         setSettled(true);
         setLanded(true);
       }
     });
-    return () => { appState.remove(); preference.remove(); };
+    return () => { active = false; appState.remove(); preference.remove(); };
   }, []);
 
   useEffect(() => {
+    if (!motionReady) return;
     if (reduceMotion || settled) {
       progress.value = REVEAL_DURATION;
       return;
@@ -80,16 +90,16 @@ export function XpCelebration({ userId, name, previousName, level, previousLevel
       }),
     );
     return () => cancelAnimation(progress);
-  }, [progress, reduceMotion, settled]);
+  }, [progress, reduceMotion, settled, motionReady]);
 
   useEffect(() => {
-    if (reduceMotion || !settled || !focused || !foreground) {
+    if (!motionReady || reduceMotion || !settled || !focused || !foreground) {
       floatPhase.value = 0;
       return;
     }
     floatPhase.value = withRepeat(withTiming(1, { duration: FLOAT_PERIOD, easing: Easing.linear }), -1);
     return () => cancelAnimation(floatPhase);
-  }, [focused, foreground, reduceMotion, settled, floatPhase]);
+  }, [focused, foreground, reduceMotion, settled, floatPhase, motionReady]);
 
   const wipe = useAnimatedStyle(() => ({
     opacity: interpolate(progress.value, [1590, 1700], [0, 1], clamp),

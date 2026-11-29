@@ -30,7 +30,8 @@ export function useXpProgress(watch = true) {
         }
         return fresh;
       } catch (error) {
-        if (cache.snapshot) return cache;
+        const current = await XpService.cached(userId);
+        if (current.snapshot) return current;
         throw error;
       }
     },
@@ -43,7 +44,7 @@ export function useXpProgress(watch = true) {
     if (!userId) throw new Error('Sign in to change your time zone');
     return XpService.setTimeZone(userId, zone);
   }});
-  const acknowledge = useMutation({ mutationFn: async (level: number) => {
+  const acknowledge = useMutation({ networkMode: 'always', mutationFn: async (level: number) => {
     if (!userId) throw new Error('Sign in to acknowledge progress');
     return XpService.acknowledge(userId, level);
   }});
@@ -61,7 +62,7 @@ export function useXpProgress(watch = true) {
       if (next !== 'active') return;
       void startForegroundQueueProcessor();
       void XpService.cached(userId).then(cache => {
-        if (cache.pendingEntryAcknowledgement || Date.now() - cache.fetchedAt >= 300000) sync();
+        if (cache.pendingXpAcknowledgement || cache.pendingEntryAcknowledgement || Date.now() - cache.fetchedAt >= 300000) sync();
       });
     });
     const channel = supabase.channel(`xp-progress-${userId}`)

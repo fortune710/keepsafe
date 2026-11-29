@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, usePathname, useRootNavigationState, type Href } from 'expo-router';
 import { useAuthContext } from '@/providers/auth-provider';
 import { useSaveLock } from '@/providers/save-lock-provider';
@@ -25,6 +25,11 @@ export function XpRuntime() {
   const pathname = usePathname();
   const navigation = useRootNavigationState();
   const client = useQueryClient();
+  const { mutate: clearXp } = useMutation({
+    mutationFn: XpService.clear,
+    networkMode: 'always',
+    onError: error => console.error('Unable to clear cached progress', error),
+  });
   const { data } = useXpProgress();
   const snapshot = data?.snapshot;
 
@@ -38,7 +43,7 @@ export function XpRuntime() {
     const old = previous.current;
     if (old && old !== user?.id) {
       client.removeQueries({ queryKey: ['xp', old] });
-      void XpService.clear(old);
+      clearXp(old);
     }
     if (old !== user?.id) {
       shown.current = 0;
@@ -46,7 +51,7 @@ export function XpRuntime() {
       openingCelebration.current = false;
     }
     previous.current = user?.id;
-  }, [user?.id, loading, client]);
+  }, [user?.id, loading, client, clearXp]);
 
   useEffect(() => {
     if (pathname === CELEBRATION_ROUTE || pathname === ENTRY_CELEBRATION_ROUTE) {
@@ -69,12 +74,12 @@ export function XpRuntime() {
     showingEntry.current = undefined;
 
     const level = milestoneForXp(snapshot.total_xp, snapshot.milestones.map(item => item.threshold));
-    if (level <= Math.max(snapshot.acknowledged_milestone, shown.current)) return;
+    if (level <= Math.max(snapshot.acknowledged_milestone, data?.pendingXpAcknowledgement ?? 0, shown.current)) return;
 
     shown.current = level;
     openingCelebration.current = true;
     router.push({ pathname: CELEBRATION_ROUTE, params: { level } } as Href);
-  }, [loading, foreground, user, navigation?.key, pathname, isSaveLocked, snapshot, data?.pendingEntryAcknowledgement]);
+  }, [loading, foreground, user, navigation?.key, pathname, isSaveLocked, snapshot, data?.pendingEntryAcknowledgement, data?.pendingXpAcknowledgement]);
 
   return null;
 }

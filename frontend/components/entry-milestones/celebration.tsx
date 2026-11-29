@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
-  cancelAnimation, Easing, Extrapolation, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming,
+  cancelAnimation, Easing, Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming,
 } from 'react-native-reanimated';
 import { Button } from '@/components/ui/button';
 import { ENTRY_THEMES, pickEntryMilestoneCopy, type EntryMilestone } from '@/lib/entry-milestones/celebration';
@@ -25,12 +25,12 @@ type Props = {
 
 export function EntryMilestoneCelebration({ count, onContinue, saving, error, photos }: Props) {
   const focused = useIsFocused();
-  const initialReduceMotion = useReducedMotion();
-  const [reduceMotion, setReduceMotion] = useState(initialReduceMotion);
+  const [reduceMotion, setReduceMotion] = useState(true);
+  const [motionReady, setMotionReady] = useState(false);
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const [description] = useState(() => pickEntryMilestoneCopy(count));
-  const played = useRef(initialReduceMotion);
-  const progress = useSharedValue(initialReduceMotion ? REVEAL_MS : 0);
+  const played = useRef(false);
+  const progress = useSharedValue(0);
   const phase = useSharedValue(0);
   const { width, height } = useWindowDimensions();
   const theme = ENTRY_THEMES[count];
@@ -43,12 +43,24 @@ export function EntryMilestoneCelebration({ count, onContinue, saving, error, ph
   const label = count === 1 ? 'entry saved' : 'entries saved';
 
   useEffect(() => {
+    let active = true;
+    let changed = false;
+    void AccessibilityInfo.isReduceMotionEnabled().then(enabled => {
+      if (!active || changed) return;
+      setReduceMotion(enabled);
+      setMotionReady(true);
+    }).catch(() => { if (active) setMotionReady(true); });
     const appState = AppState.addEventListener('change', state => setForeground(state === 'active'));
-    const preference = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => { appState.remove(); preference.remove(); };
+    const preference = AccessibilityInfo.addEventListener('reduceMotionChanged', enabled => {
+      changed = true;
+      setMotionReady(true);
+      setReduceMotion(enabled);
+    });
+    return () => { active = false; appState.remove(); preference.remove(); };
   }, []);
 
   useEffect(() => {
+    if (!motionReady) return;
     if (reduceMotion || !focused || !foreground) {
       if (reduceMotion || played.current) {
         played.current = true;
@@ -68,7 +80,7 @@ export function EntryMilestoneCelebration({ count, onContinue, saving, error, ph
       cancelAnimation(progress);
       cancelAnimation(phase);
     };
-  }, [focused, foreground, reduceMotion, progress, phase]);
+  }, [focused, foreground, reduceMotion, progress, phase, motionReady]);
 
   const numberMotion = useAnimatedStyle(() => {
     const t = interpolate(progress.value, [0, 490], [0, 1], clamp);

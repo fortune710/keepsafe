@@ -25,7 +25,7 @@ jest.mock('expo-router', () => ({
   usePathname: () => mockPath,
   useRootNavigationState: () => ({ key: 'root' }),
 }));
-jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => mockQueryClient }));
+jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => mockQueryClient, useMutation: () => ({ mutate: jest.fn() }) }));
 jest.mock('@/providers/auth-provider', () => ({ useAuthContext: () => ({ user: mockUser, loading: false }) }));
 jest.mock('@/providers/save-lock-provider', () => ({ useSaveLock: () => ({ isSaveLocked: mockLocked }) }));
 jest.mock('@/services/xp-service', () => ({ XpService: { clear: jest.fn() } }));

@@ -42,6 +42,7 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 test('shows the earned milestone and acknowledges it when returning to the previous screen', () => {
+  mockAcknowledge.mockImplementationOnce((_level, options) => options.onSuccess());
   render(<MilestoneCelebrationScreen />);
   expect(screen.getByText('You earned a new diary milestone')).toBeTruthy();
   expect(screen.getByRole('header', { name: 'You earned a new diary milestone. Wanderer.' })).toBeTruthy();
@@ -50,7 +51,7 @@ test('shows the earned milestone and acknowledges it when returning to the previ
   const continueButton = screen.getByRole('button', { name: 'Continue' });
   expect(continueButton).toHaveStyle({ borderRadius: 36 });
   fireEvent.press(continueButton);
-  expect(mockAcknowledge).toHaveBeenCalledWith(1);
+  expect(mockAcknowledge).toHaveBeenCalledWith(1, expect.objectContaining({ onSuccess: expect.any(Function) }));
   expect(router.back).toHaveBeenCalledTimes(1);
 });
 

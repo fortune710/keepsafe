@@ -50,7 +50,7 @@ begin
   if exists (select 1 from public.xp_awards where entry_id = new.id) then return new; end if;
   insert into public.user_streaks(user_id) values (new.user_id) on conflict (user_id) do nothing;
   select * into v_streak from public.user_streaks where user_id = new.user_id for update;
-  v_day := (statement_timestamp() at time zone coalesce(v_progress.time_zone, 'UTC'))::date;
+  v_day := (clock_timestamp() at time zone coalesce(v_progress.time_zone, 'UTC'))::date;
   v_days := case when v_streak.last_entry_date = v_day then greatest(v_streak.current_streak, 1)
                  when v_streak.last_entry_date = v_day - 1 then greatest(v_streak.current_streak, 0) + 1
                  else 1 end;
