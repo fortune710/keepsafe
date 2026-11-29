@@ -100,6 +100,8 @@ export default function TabsLayout() {
         options={({ route }) => {
           const focusedRouteName = getFocusedRouteNameFromRoute(route) ?? 'index';
           return {
+            popToTopOnBlur: true,
+            tabBarAccessibilityLabel: 'Capture',
             tabBarIcon: ({ color, focused }) => (
               <View style={[styles.tabIconWrapper, focused && styles.tabIconWrapperActive]}>
                 <CaptureIcon color={typeof color === 'string' ? color : Colors.textMuted} size={TAB_ICON_SIZE} />
