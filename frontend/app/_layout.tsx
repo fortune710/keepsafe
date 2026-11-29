@@ -26,6 +26,7 @@ import { useAppFonts } from '@/hooks/useFonts';
 import { CaptureProvider } from '@/providers/capture-provider';
 import { posthog } from '@/constants/posthog';
 import { useNotificationNavigation } from '@/hooks/use-notification-navigation';
+import { XpRuntime } from '@/components/xp/runtime';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -99,6 +100,7 @@ export default function RootLayout() {
             <AuthProvider>
               <ToastProvider>
                 <SaveLockProvider>
+                  <XpRuntime />
                   <CaptureProvider>
                     <GestureHandlerRootView style={{ flex: 1 }}>
                       <Stack screenOptions={{ headerShown: false }} screenLayout={({ route, children }) => (
@@ -113,6 +115,8 @@ export default function RootLayout() {
                         />
                         <Stack.Screen name="index" />
                         <Stack.Screen name="(tabs)" />
+                        <Stack.Screen name="milestone-celebration" options={{ presentation: 'card', animation: 'fade', animationDuration: 180 }} />
+                        <Stack.Screen name="entry-milestone-celebration" options={{ presentation: 'card', animation: 'fade', animationDuration: 180, gestureEnabled: false }} />
                         <Stack.Screen name="invite/[id]" />
                         <Stack.Screen name="social" />
                         <Stack.Screen name="dreamscape" />

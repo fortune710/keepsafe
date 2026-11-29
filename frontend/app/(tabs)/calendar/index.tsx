@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Image, StyleSheet, ActivityIndicator, LayoutChangeEvent } from 'react-native';
 import { Flame } from 'lucide-react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import Animated, { SlideInLeft, SlideOutLeft } from 'react-native-reanimated';
 import { useEntries } from '@/hooks/use-entries';
-import { useStreakTracking } from '@/hooks/use-streak-tracking';
+import { useXpProgress } from '@/hooks/use-xp-progress';
+import { MILESTONES, milestoneForXp, THRESHOLDS } from '@/lib/xp/progression';
 import { useAuthContext } from '@/providers/auth-provider';
 import { verticalScale } from 'react-native-size-matters';
 import { FlashList } from '@shopify/flash-list';
@@ -19,7 +20,12 @@ import { HeaderFade } from '@/components/ui/header-fade';
 export default function CalendarScreen() {
   const { user, profile } = useAuthContext();
   const { entries, isLoading } = useEntries(user?.id);
-  const { currentStreak, isLoading: streakLoading, checkAndUpdateStreak } = useStreakTracking(user?.id);
+  const xp = useXpProgress(false);
+  const snapshot = xp.data?.snapshot;
+  const currentStreak = snapshot?.current_streak ?? 0;
+  const names = snapshot?.milestones.map(item => item.name) ?? MILESTONES;
+  const thresholds = snapshot?.milestones.map(item => item.threshold) ?? THRESHOLDS;
+  const level = milestoneForXp(snapshot?.total_xp ?? 0, thresholds);
   const { getLocalDateString } = useTimezone();
   const insets = useSafeAreaInsets();
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -59,18 +65,6 @@ export default function CalendarScreen() {
       });
     }
   };
-
-  // Check and update streak when component mounts
-  useEffect(() => {
-    if (user?.id && !streakLoading) {
-      checkAndUpdateStreak();
-    }
-  }, [user?.id, streakLoading, checkAndUpdateStreak]);
-
-
-
-
-
 
   //TODO: Break page down into multiple components using composition
 
@@ -174,6 +168,10 @@ export default function CalendarScreen() {
               />
             </TouchableOpacity>
           </View>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="View journey progress" style={styles.progressCard} onPress={() => router.push('/calendar/progress')}>
+            <View><Text style={styles.progressLabel}>YOUR JOURNEY</Text><Text style={styles.progressTitle}>{snapshot ? names[level] : "Loading…"}</Text></View>
+            <View style={{ alignItems: 'flex-end' }}><Text style={styles.progressCount}>{snapshot ? `${snapshot.total_xp} XP` : ""}</Text><Text style={styles.progressDetail}>{!snapshot ? '' : level === 9 ? 'Journey complete' : `${thresholds[level + 1] - snapshot.total_xp} XP to ${names[level + 1]}`}</Text>{Object.keys(xp.data?.pending ?? {}).length > 0 && <Text style={styles.progressDetail}>Estimated XP pending sync</Text>}</View>
+          </TouchableOpacity>
         </View>
 
         {/* Fade where the header ends and the scrollable list begins, so
@@ -185,6 +183,11 @@ export default function CalendarScreen() {
 }
 
 const styles = StyleSheet.create({
+  progressCard: { marginHorizontal: 20, marginBottom: 10, padding: 15, borderRadius: 16, backgroundColor: Colors.primary, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  progressLabel: { color: Colors.white, fontSize: 10, letterSpacing: 1.4, fontFamily: 'Figtree-SemiBold' },
+  progressTitle: { color: '#FFFDF4', fontSize: 19, fontFamily: 'Fraunces-SemiBold', marginTop: 3 },
+  progressCount: { color: '#FFFDF4', fontSize: 20, fontFamily: 'Figtree-SemiBold' },
+  progressDetail: { color: Colors.white, fontSize: 11, marginTop: 3 },
   container: {
     flex: 1,
     backgroundColor: Colors.background,
