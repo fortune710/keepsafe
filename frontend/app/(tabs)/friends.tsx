@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { RefreshControl, StyleSheet, View } from 'react-native';
+import { LayoutAnimation, Platform, StyleSheet, UIManager, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { useFriends } from '@/hooks/use-friends';
 import { useAuthContext } from '@/providers/auth-provider';
@@ -35,6 +36,11 @@ export default function FriendsScreen() {
   const { profile } = useAuthContext();
   const { refresh } = useLocalSearchParams();
   const { toast: showToast } = useToast();
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
+  }, []);
 
   const {
     friends,
@@ -137,6 +143,14 @@ export default function FriendsScreen() {
   };
 
   const handleSearchToggle = (mode: Exclude<SearchMode, null>) => {
+    if (!reduceMotion) {
+      LayoutAnimation.configureNext({
+        duration: 220,
+        create: { type: LayoutAnimation.Types.easeIn, property: LayoutAnimation.Properties.opacity },
+        update: { type: LayoutAnimation.Types.easeIn },
+        delete: { type: LayoutAnimation.Types.easeIn, property: LayoutAnimation.Properties.opacity },
+      });
+    }
     setSearchMode(prev => (prev === mode ? null : mode));
     setSearchQuery('');
   };
