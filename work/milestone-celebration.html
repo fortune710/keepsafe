@@ -1,0 +1,64 @@
+<div id="milestone-preview" class="viz-dotted-background">
+  <div class="preview-stage">
+    <div class="phone" role="img" aria-label="Animated full-screen milestone celebration from Beginning to Wanderer">
+      <div class="status"><span>9:41</span><span>●●● ◒ ▰</span></div>
+      <div class="topline"><span>KEEPSAFE</span><span>YOUR JOURNEY / 02</span></div>
+      <div class="illustration" aria-hidden="true">
+        <div class="rays animated"></div><div class="outer-orbit animated"></div><div class="inner-orbit animated"></div><div class="trail animated"></div>
+        <div class="spark s1 animated"></div><div class="spark s2 animated"></div><div class="spark s3 animated"></div><div class="spark s4 animated"></div><div class="spark s5 animated"></div><div class="spark s6 animated"></div>
+        <div class="medallion animated"><div class="medallion-inside"><span class="compass">✦</span></div></div>
+      </div>
+      <div class="message"><div class="eyebrow">✦ &nbsp; MILESTONE UNLOCKED &nbsp; ✦</div><div class="title-stage"><h2 class="previous animated">Beginning</h2><h2 class="new animated">Wanderer</h2></div><div class="bar"><div class="bar-fill animated"></div></div><div class="details animated"><div class="subtitle">Look how far you’ve come.</div><p>Every moment you keep brings you a little further along your journey.</p><div class="xp">100 TOTAL XP</div></div></div>
+      <div class="continue">Continue your journey <span>↗</span></div>
+    </div>
+    <button class="btn" type="button" id="milestone-replay">Replay celebration</button>
+  </div>
+</div>
+<style>
+#milestone-preview .preview-stage{display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px 12px}
+#milestone-preview .phone{width:min(100%,340px);min-height:690px;box-sizing:border-box;border-radius:34px;padding:18px 24px 24px;background:linear-gradient(#163d31,#284f3b,#59775a);color:#f9f6e9;display:flex;flex-direction:column;overflow:hidden;font-family:system-ui,sans-serif;box-shadow:0 12px 35px #0003}
+#milestone-preview .status,#milestone-preview .topline{display:flex;justify-content:space-between;align-items:center}
+#milestone-preview .status{font-size:12px;font-weight:600;margin:0 3px 24px}
+#milestone-preview .topline{font-size:9px;letter-spacing:1.5px;color:#a3bba4;font-weight:700}
+#milestone-preview .topline span:first-child{color:#f7f4e8;letter-spacing:2px}
+#milestone-preview .illustration{width:260px;height:260px;position:relative;align-self:center;margin:24px 0 12px;display:grid;place-items:center}
+#milestone-preview .rays{position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(from -12deg,#e9d291 0deg 19deg,transparent 19deg 45deg);animation:burst 2.8s linear both}
+#milestone-preview .outer-orbit,#milestone-preview .inner-orbit{position:absolute;border-radius:50%;inset:8px;animation:orbit-in 2.8s linear both}
+#milestone-preview .outer-orbit{border:1px dashed #f6d798}#milestone-preview .inner-orbit{inset:28px;border:1px solid #d6e7b7}
+#milestone-preview .medallion{z-index:2;width:138px;height:138px;border-radius:50%;padding:8px;box-sizing:border-box;background:#d6ddae;box-shadow:0 0 30px #f3dc9e77;animation:medal-in 2.8s linear both}
+#milestone-preview .medallion-inside{width:100%;height:100%;border-radius:50%;border:2px solid #f5e7b0;box-sizing:border-box;display:grid;place-items:center;background:#dbe3b8}
+#milestone-preview .compass{font-family:Georgia,serif;color:#294a39;font-size:86px;line-height:1}
+#milestone-preview .trail{position:absolute;width:4px;height:80px;background:#e4d599;border-radius:4px;animation:trail-in 2.8s linear both}
+#milestone-preview .spark{position:absolute;left:50%;top:50%;width:7px;height:11px;border-radius:4px;background:#e7bd71;animation:particle 2.8s linear both;--x:0px;--y:0px}
+#milestone-preview .s1{--x:-114px;--y:-80px}#milestone-preview .s2{--x:113px;--y:-80px;background:#f6e5ad}#milestone-preview .s3{--x:-120px;--y:10px;background:#c5dba4}#milestone-preview .s4{--x:118px;--y:18px;background:#ebae72}#milestone-preview .s5{--x:-80px;--y:95px}#milestone-preview .s6{--x:84px;--y:96px;background:#c5dba4}
+#milestone-preview .message{text-align:center}#milestone-preview .eyebrow{color:#e0e9bd;font-size:9px;font-weight:700;letter-spacing:1.8px}
+#milestone-preview .title-stage{height:66px;position:relative;display:grid;place-items:center}
+#milestone-preview h2{font-family:Georgia,serif;color:#f9f6e9;font-size:42px;font-weight:600;letter-spacing:-1px;line-height:1.15;margin:0;position:absolute}
+#milestone-preview h2.previous{color:#d0ddc5;animation:old-name 2.8s linear both}#milestone-preview h2.new{animation:new-name 2.8s linear both}
+#milestone-preview .bar{width:75%;height:8px;background:#a8bda166;border-radius:8px;margin:0 auto;overflow:hidden}#milestone-preview .bar-fill{height:100%;background:#ebd997;border-radius:8px;transform-origin:left;animation:fill 2.8s linear both}
+#milestone-preview .details{animation:details-in 2.8s linear both}#milestone-preview .subtitle{font-size:15px;font-weight:600;color:#f3e9cd;margin-top:13px}
+#milestone-preview p{color:#d3dfd0;font-size:13px;line-height:1.5;max-width:245px;margin:12px auto 0}
+#milestone-preview .xp{display:inline-block;border:1px solid #9bb498;border-radius:30px;padding:8px 15px;margin-top:18px;font-size:9px;letter-spacing:1.3px;font-weight:700;color:#e7f0db}
+#milestone-preview .continue{margin-top:auto;background:#e4e9c6;border-radius:16px;min-height:52px;display:flex;align-items:center;justify-content:center;color:#1d392c;font-size:14px;font-weight:700;position:relative}#milestone-preview .continue span{position:absolute;right:20px;font-size:18px}
+@keyframes medal-in{0%{opacity:0;transform:translateY(156px) rotate(-30deg) scale(.48)}5%{opacity:1}27%{transform:translateY(-23px) rotate(14deg) scale(1.05)}48%{transform:translateY(-8px) rotate(-7deg) scale(1)}60%{transform:translateY(10px) rotate(-12deg) scale(.83)}68%{transform:translateY(-10px) rotate(7deg) scale(1.24)}80%{transform:translateY(0) rotate(0) scale(.97)}100%{transform:translateY(0) rotate(0) scale(1)}}
+@keyframes burst{0%,59%{opacity:0;transform:scale(.45) rotate(-20deg)}66%{opacity:.8}86%{opacity:.45}100%{opacity:.22;transform:scale(1) rotate(0)}}
+@keyframes orbit-in{0%,57%{opacity:0;transform:scale(.6) rotate(-48deg)}68%{opacity:.8}100%{opacity:.55;transform:scale(1) rotate(0)}}
+@keyframes trail-in{0%{opacity:0;transform:translateY(115px)}8%,42%{opacity:.8}62%,100%{opacity:0;transform:translateY(0)}}
+@keyframes particle{0%,59%{opacity:0;transform:translate(0,0) scale(0)}65%{opacity:1}82%{opacity:1;transform:translate(var(--x),var(--y)) rotate(35deg) scale(1.2)}100%{opacity:.75;transform:translate(calc(var(--x) * .92),calc(var(--y) * .92)) rotate(35deg) scale(1)}}
+@keyframes old-name{0%{opacity:0}12%,50%{opacity:1;transform:translateY(0)}62%,100%{opacity:0;transform:translateY(-15px)}}
+@keyframes new-name{0%,61%{opacity:0;transform:translateY(20px) scale(.8)}70%{opacity:1;transform:translateY(-4px) scale(1.07)}85%,100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes fill{0%,18%{transform:scaleX(.2)}55%{transform:scaleX(.9)}64%,100%{transform:scaleX(1)}}
+@keyframes details-in{0%,68%{opacity:0}80%,100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){#milestone-preview .animated{animation:none!important}#milestone-preview .previous,#milestone-preview .trail{display:none}#milestone-preview .rays{opacity:.22}#milestone-preview .outer-orbit,#milestone-preview .inner-orbit{opacity:.55}#milestone-preview .spark{display:none}}
+</style>
+<script>
+{
+  const root = document.getElementById('milestone-preview');
+  const replay = document.getElementById('milestone-replay');
+  replay.addEventListener('click', () => {
+    root.querySelectorAll('.animated').forEach(element => {
+      element.getAnimations().forEach(animation => { animation.cancel(); animation.play(); });
+    });
+  });
+}
+</script>
