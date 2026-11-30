@@ -58,8 +58,15 @@ export function useXpProgress(watch = true) {
     if (!userId || !watch) return;
     activateStreakReminders(userId);
     const reconcile = () => { void reconcileStreakReminders(userId).catch(() => undefined); };
-    const syncSettings = () => { void PushNotificationService.getNotificationSettings(userId, true).then(settings => {
-      if (settings) queryClient.setQueryData(['notification-settings', userId], settings);
+    const syncSettings = () => { void queryClient.fetchQuery({
+      queryKey: ['notification-settings', userId],
+      queryFn: async () => {
+        const settings = await PushNotificationService.getNotificationSettings(userId, true);
+        if (!settings) throw new Error('Unable to refresh notification settings');
+        return settings;
+      },
+      staleTime: 0,
+    }).then(() => {
       reconcile();
     }).catch(() => undefined); };
     reconcile();

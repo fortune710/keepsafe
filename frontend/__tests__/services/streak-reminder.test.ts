@@ -1,4 +1,4 @@
-import { streakReminderDates, activateStreakReminders, cancelStreakReminders, reconcileStreakReminders } from '@/services/streak-reminder';
+import { streakReminderDates, activateStreakReminders, cancelStreakReminders, reconcileStreakReminders, resumeStreakReminders, suspendStreakReminders } from '@/services/streak-reminder';
 import { deviceStorage } from '@/services/device-storage';
 import { XpService } from '@/services/xp-service';
 import { PushNotificationService } from '@/services/push-notification-service';
@@ -73,6 +73,18 @@ describe('streak reminder reconciliation', () => {
     jest.mocked(PushNotificationService.getNotificationSettings).mockResolvedValueOnce({ push_notifications: true, streak_reminders: false } as never);
     await reconcileStreakReminders('owner');
     jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce({ status: 'denied' } as never);
+    await reconcileStreakReminders('owner');
+    expect(LocalNotificationService.scheduleNotification).not.toHaveBeenCalled();
+  });
+  it('does not schedule while an opt-out is being saved or settings are unknown', async () => {
+    suspendStreakReminders('owner');
+    try {
+      await reconcileStreakReminders('owner');
+      expect(LocalNotificationService.scheduleNotification).not.toHaveBeenCalled();
+    } finally {
+      resumeStreakReminders('owner');
+    }
+    jest.mocked(PushNotificationService.getNotificationSettings).mockResolvedValueOnce(null);
     await reconcileStreakReminders('owner');
     expect(LocalNotificationService.scheduleNotification).not.toHaveBeenCalled();
   });

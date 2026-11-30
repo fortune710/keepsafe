@@ -33,6 +33,7 @@ const eveningMessages = [
 ];
 const locks = new Map<string, Promise<void>>();
 const inactive = new Set<string>();
+const suspended = new Map<string, number>();
 const identifiers = (userId: string) => [`streak_${userId}`, ...hours.map(hour => `streak_${userId}_${hour}`)];
 
 function serialized(userId: string, work: () => Promise<void>): Promise<void> {
@@ -65,6 +66,18 @@ async function cancel(userId: string) {
 /** Activate scheduling for the signed-in account. */
 export function activateStreakReminders(userId: string) { inactive.delete(userId); }
 
+/** Suppress scheduling while an opt-out is being saved. */
+export function suspendStreakReminders(userId: string) {
+  suspended.set(userId, (suspended.get(userId) ?? 0) + 1);
+}
+
+/** Release a pending opt-out after its save or rollback completes. */
+export function resumeStreakReminders(userId: string) {
+  const remaining = (suspended.get(userId) ?? 1) - 1;
+  if (remaining > 0) suspended.set(userId, remaining);
+  else suspended.delete(userId);
+}
+
 /** Cancel reminders and prevent stale asynchronous refreshes from restoring them after sign-out. */
 export function cancelStreakReminders(userId: string, deactivate = false): Promise<void> {
   if (deactivate) inactive.add(userId);
@@ -80,12 +93,12 @@ export function reconcileStreakReminders(userId: string): Promise<void> {
       PushNotificationService.getNotificationSettings(userId), XpService.cached(userId),
       deviceStorage.getItem<{ userId: string }[]>('entry_processing_queue'), Notifications.getPermissionsAsync(),
     ]);
-    if (inactive.has(userId) || settings?.[NotificationSettings.PUSH_NOTIFICATIONS] === false
+    if (inactive.has(userId) || suspended.has(userId) || !settings || settings[NotificationSettings.PUSH_NOTIFICATIONS] === false
       || settings?.[NotificationSettings.STREAK_REMINDERS] === false || permission.status !== 'granted'
       || queue?.some(item => item.userId === userId) || Object.keys(progress.pending).length > 0 || !progress.snapshot?.current_streak) return;
     const snapshot = progress.snapshot;
     for (const date of streakReminderDates(new Date(), snapshot.time_zone || 'UTC', snapshot.last_entry_date)) {
-      if (inactive.has(userId)) return;
+      if (inactive.has(userId) || suspended.has(userId)) return;
       const hour = new TZDate(date, snapshot.time_zone || 'UTC').getHours();
       const messages = hour === 16 ? afternoonMessages : hour === 22 ? eveningMessages : null;
       const message = messages

@@ -10,7 +10,7 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import { LocalNotificationService } from '@/services/local-notification-service';
-import { cancelStreakReminders, reconcileStreakReminders } from '@/services/streak-reminder';
+import { cancelStreakReminders, reconcileStreakReminders, resumeStreakReminders, suspendStreakReminders } from '@/services/streak-reminder';
 
 const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettingsMap = {
   [NotificationSettings.PUSH_NOTIFICATIONS]: true,
@@ -59,6 +59,8 @@ export function useNotificationSettings(): UseNotificationSettingsResult {
       return next;
     },
     onMutate: async (next: NotificationSettingsMap) => {
+      const suspended = !!user?.id && (!next[NotificationSettings.STREAK_REMINDERS] || !next[NotificationSettings.PUSH_NOTIFICATIONS]);
+      if (user?.id && suspended) suspendStreakReminders(user.id);
       await queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData<NotificationSettingsMap>(queryKey);
 
@@ -71,14 +73,15 @@ export function useNotificationSettings(): UseNotificationSettingsResult {
         await LocalNotificationService.cancelAllScheduledNotifications();
       }
       
-      return { previous };
+      return { previous, suspended };
     },
     onError: (_err, _next, context) => {
       if (context?.previous) {
         queryClient.setQueryData<NotificationSettingsMap>(queryKey, context.previous);
       }
     },
-    onSettled: () => {
+    onSettled: (_data, _error, _next, context) => {
+      if (user?.id && context?.suspended) resumeStreakReminders(user.id);
       if (user?.id) void reconcileStreakReminders(user.id);
       queryClient.invalidateQueries({ queryKey });
     },
