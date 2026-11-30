@@ -285,6 +285,7 @@ export interface Database {
           user_id: string
           friend_requests: boolean
           push_notifications: boolean
+          streak_reminders: boolean
           entry_reminder: boolean
           friend_activity: boolean
           created_at: string
@@ -295,6 +296,7 @@ export interface Database {
           user_id: string
           friend_requests?: boolean
           push_notifications?: boolean
+          streak_reminders?: boolean
           entry_reminder?: boolean
           friend_activity?: boolean
           created_at?: string
@@ -305,6 +307,7 @@ export interface Database {
           user_id?: string
           friend_requests?: boolean
           push_notifications?: boolean
+          streak_reminders?: boolean
           entry_reminder?: boolean
           friend_activity?: boolean
           created_at?: string

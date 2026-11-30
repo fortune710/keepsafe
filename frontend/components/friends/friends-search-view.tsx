@@ -1,9 +1,11 @@
 import React from 'react';
+import type { View } from 'react-native';
 import FriendSearchBar from '@/components/friend-search-bar';
 import FriendsSection from '@/components/friends-section';
 import { TAB_BAR_CONTENT_PADDING } from '@/constants/tab-bar';
 
 interface FriendsSearchViewProps {
+    blurTarget: React.RefObject<View | null>;
     searchQuery: string;
     onSearch: (query: string) => void;
     onClose: () => void;
@@ -20,6 +22,7 @@ interface FriendsSearchViewProps {
  */
 export function FriendsSearchView(props: FriendsSearchViewProps) {
     const {
+        blurTarget,
         searchQuery,
         onSearch,
         onClose,
@@ -33,6 +36,7 @@ export function FriendsSearchView(props: FriendsSearchViewProps) {
     return (
         <>
             <FriendSearchBar
+                blurTarget={blurTarget}
                 isVisible={true}
                 onClose={onClose}
                 onSearch={onSearch}

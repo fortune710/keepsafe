@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Switch, Alert, Pressable, ActivityIndicator } from 'react-native';
 import { router } from 'expo-router';
-import { Shield, Eye, Lock, Trash2, Download } from 'lucide-react-native';
+import { Shield, Eye, Lock, Trash2, Download, Bell } from 'lucide-react-native';
 import { BackButton } from '@/components/back-button';
 import { PrivacySettings } from '@/types/privacy';
 import { usePrivacySettings } from '@/hooks/use-privacy-settings';
+import { useNotificationSettings } from '@/hooks/use-notification-settings';
+import { NotificationSettings } from '@/types/notifications';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { useAuthContext } from '@/providers/auth-provider';
@@ -45,6 +47,7 @@ const DEFAULT_SETTINGS: PrivacySetting[] = [
 
 export default function PrivacyScreen() {
   const { settings: settingsMap, toggleSetting, isLoading, isSaving } = usePrivacySettings();
+  const { settings: notifications, toggleSetting: toggleNotification, isLoading: notificationsLoading, isSaving: notificationsSaving, error: notificationError } = useNotificationSettings();
   const { profile, session } = useAuthContext();
   const [isDeleting, setIsDeleting] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -385,6 +388,19 @@ export default function PrivacyScreen() {
               );
             })}
 
+            <View style={styles.settingItem}>
+              <View style={styles.iconContainer}><Bell color={OPTION_ICON_COLOR} size={20} /></View>
+              <View style={styles.settingContent}>
+                <Text style={styles.settingTitle}>Streak reminders</Text>
+                <Text style={styles.settingDescription}>Remind me to keep my streak going</Text>
+                {notificationError && <Text accessibilityRole="alert" style={styles.settingDescription}>Could not save notification settings. Please try again.</Text>}
+              </View>
+              <Switch accessibilityLabel="Streak reminders" disabled={notificationsLoading || notificationsSaving}
+                value={notifications[NotificationSettings.STREAK_REMINDERS]}
+                onValueChange={() => toggleNotification(NotificationSettings.STREAK_REMINDERS)}
+                trackColor={{ false: '#E5E7EB', true: '#C7D2FE' }}
+                thumbColor={notifications[NotificationSettings.STREAK_REMINDERS] ? '#8B5CF6' : '#F3F4F6'} />
+            </View>
             <Pressable
               accessibilityRole='button'
               accessibilityLabel='Blocked Users'
