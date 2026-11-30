@@ -10,12 +10,14 @@ import { deviceStorage } from '@/services/device-storage';
 import { NotificationSettings } from '@/types/notifications';
 import { logger } from "@/lib/logger";
 import { TABLES } from "@/constants/supabase";
+import { xpUserIdSchema } from '@/lib/validations/xp';
 
 export type NotificationSettingsMap = Record<NotificationSettings, boolean>;
 
 const ALL_NOTIFICATIONS_ON: NotificationSettingsMap = {
   [NotificationSettings.PUSH_NOTIFICATIONS]: true,
   [NotificationSettings.FRIEND_ACTIVITY]: true,
+  [NotificationSettings.STREAK_REMINDERS]: true,
   [NotificationSettings.ENTRY_REMINDER]: true,
   [NotificationSettings.FRIEND_REQUESTS]: true,
 };
@@ -23,9 +25,13 @@ const ALL_NOTIFICATIONS_ON: NotificationSettingsMap = {
 const ALL_NOTIFICATIONS_OFF: NotificationSettingsMap = {
   [NotificationSettings.PUSH_NOTIFICATIONS]: false,
   [NotificationSettings.FRIEND_ACTIVITY]: false,
+  [NotificationSettings.STREAK_REMINDERS]: true,
   [NotificationSettings.ENTRY_REMINDER]: false,
   [NotificationSettings.FRIEND_REQUESTS]: false,
 };
+
+const settingsRevision = new Map<string, number>();
+const settingsSaving = new Set<string>();
 
 const NOTIFICATION_SETTINGS_STORAGE_KEY = (userId: string) =>
   `notification_settings_${userId}`;
@@ -215,22 +221,25 @@ export class PushNotificationService {
    * 1) Local device storage
    * 2) Supabase `notification_settings` table
    */
-  static async getNotificationSettings(userId: string): Promise<NotificationSettingsMap | null> {
+  static async getNotificationSettings(userId: string, refresh = false): Promise<NotificationSettingsMap | null> {
+    xpUserIdSchema.parse(userId);
+    const revision = settingsRevision.get(userId) ?? 0;
     try {
       // 1. Try local storage first
       const local = await deviceStorage.getItem<NotificationSettingsMap>(
         NOTIFICATION_SETTINGS_STORAGE_KEY(userId),
       );
-      if (local) {
-        return local;
+      if (local && (!refresh || settingsSaving.has(userId))) {
+        return { ...local, [NotificationSettings.STREAK_REMINDERS]: local[NotificationSettings.STREAK_REMINDERS] ?? true };
       }
 
       // 2. Fallback to Supabase (single row per user)
       const { data, error } = await supabase
-        .from('notification_settings')
-        .select('friend_requests, push_notifications, entry_reminder, friend_activity')
+        .from(TABLES.NOTIFICATION_SETTINGS)
+        .select('friend_requests, push_notifications, entry_reminder, friend_activity, streak_reminders')
         .eq('user_id', userId)
         .maybeSingle<{
+          streak_reminders: boolean | null;
           friend_requests: boolean | null;
           push_notifications: boolean | null;
           entry_reminder: boolean | null;
@@ -239,7 +248,7 @@ export class PushNotificationService {
 
       if (error) {
         console.error('Error fetching notification settings from Supabase:', error);
-        return null;
+        return local ? { ...local, [NotificationSettings.STREAK_REMINDERS]: local[NotificationSettings.STREAK_REMINDERS] ?? true } : null;
       }
 
       if (!data) {
@@ -247,12 +256,17 @@ export class PushNotificationService {
       }
 
       const fromRemote: NotificationSettingsMap = {
+        [NotificationSettings.STREAK_REMINDERS]: data.streak_reminders ?? true,
         [NotificationSettings.FRIEND_REQUESTS]: data.friend_requests ?? true,
         [NotificationSettings.PUSH_NOTIFICATIONS]: data.push_notifications ?? true,
         [NotificationSettings.ENTRY_REMINDER]: data.entry_reminder ?? false,
         [NotificationSettings.FRIEND_ACTIVITY]: data.friend_activity ?? true,
       };
 
+      // A refresh started before a local edit must not overwrite that edit.
+      if ((settingsRevision.get(userId) ?? 0) !== revision || settingsSaving.has(userId)) {
+        return (await deviceStorage.getItem<NotificationSettingsMap>(NOTIFICATION_SETTINGS_STORAGE_KEY(userId))) ?? fromRemote;
+      }
       // Cache remotely-loaded settings locally
       await deviceStorage.setItem(NOTIFICATION_SETTINGS_STORAGE_KEY(userId), fromRemote);
 
@@ -271,6 +285,10 @@ export class PushNotificationService {
     userId: string,
     settings: NotificationSettingsMap,
   ): Promise<void> {
+    xpUserIdSchema.parse(userId);
+    settingsRevision.set(userId, (settingsRevision.get(userId) ?? 0) + 1);
+    settingsSaving.add(userId);
+    const previous = await deviceStorage.getItem<NotificationSettingsMap>(NOTIFICATION_SETTINGS_STORAGE_KEY(userId));
     // 1. Save to local storage (best-effort cache; don't throw)
     try {
       await deviceStorage.setItem(NOTIFICATION_SETTINGS_STORAGE_KEY(userId), settings);
@@ -282,20 +300,26 @@ export class PushNotificationService {
     // 2. Sync to Supabase (one row per user) - failures MUST throw
     const row = {
       user_id: userId,
+      streak_reminders: settings[NotificationSettings.STREAK_REMINDERS],
       friend_requests: settings[NotificationSettings.FRIEND_REQUESTS],
       push_notifications: settings[NotificationSettings.PUSH_NOTIFICATIONS],
       entry_reminder: settings[NotificationSettings.ENTRY_REMINDER],
       friend_activity: settings[NotificationSettings.FRIEND_ACTIVITY],
     };
 
-    const { error } = await supabase
-      .from(TABLES.NOTIFICATION_SETTINGS)
-      .upsert(row as never, { onConflict: 'user_id' } as never);
-
-    if (error) {
-      console.error('Error saving notification settings to Supabase:', error);
-      throw new Error(error.message || 'Failed to save notification settings');
+    try {
+      const { error } = await supabase
+        .from(TABLES.NOTIFICATION_SETTINGS)
+        .upsert(row as never, { onConflict: 'user_id' } as never);
+      if (error) throw new Error(error.message || 'Failed to save notification settings');
+    } catch (error) {
+      if (previous) await deviceStorage.setItem(NOTIFICATION_SETTINGS_STORAGE_KEY(userId), previous);
+      else await deviceStorage.removeItem(NOTIFICATION_SETTINGS_STORAGE_KEY(userId));
+      throw error;
+    } finally {
+      settingsSaving.delete(userId);
     }
+
   }
 
   /**

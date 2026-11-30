@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthContext } from '@/providers/auth-provider';
 import { TABLES } from '@/constants/supabase';
 import { supabase } from '@/lib/supabase';
 import { deviceStorage } from '@/services/device-storage';
 import { XpCache, XpService } from '@/services/xp-service';
 import { startForegroundQueueProcessor } from '@/services/background-task-manager';
+import { activateStreakReminders, cancelStreakReminders, reconcileStreakReminders } from '@/services/streak-reminder';
+import { PushNotificationService } from '@/services/push-notification-service';
 import type { EntryMilestone } from '@/lib/entry-milestones/celebration';
 
 /** Keeps local XP progress responsive and reconciles it with the authoritative account state. */
@@ -54,21 +56,36 @@ export function useXpProgress(watch = true) {
   }});
   useEffect(() => {
     if (!userId || !watch) return;
+    activateStreakReminders(userId);
+    const reconcile = () => { void reconcileStreakReminders(userId).catch(() => undefined); };
+    const syncSettings = () => { void PushNotificationService.getNotificationSettings(userId, true).then(settings => {
+      if (settings) queryClient.setQueryData(['notification-settings', userId], settings);
+      reconcile();
+    }).catch(() => undefined); };
+    reconcile();
+    syncSettings();
     const unsubscribe = deviceStorage.on('xpChanged', ({ userId: changed, value }: { userId: string; value: XpCache }) => {
-      if (changed === userId) queryClient.setQueryData(['xp', userId], value);
+      if (changed === userId) { queryClient.setQueryData(['xp', userId], value); reconcile(); }
     });
     const sync = () => { void XpService.refresh(userId).catch(() => undefined); };
+    const unsubscribeOnline = onlineManager.subscribe(online => {
+      if (!online) return;
+      sync(); syncSettings(); void startForegroundQueueProcessor();
+    });
     const state = AppState.addEventListener('change', next => {
       if (next !== 'active') return;
       void startForegroundQueueProcessor();
+      syncSettings();
+      reconcile();
       void XpService.cached(userId).then(cache => {
         if (cache.pendingXpAcknowledgement || cache.pendingEntryAcknowledgement || Date.now() - cache.fetchedAt >= 300000) sync();
       });
     });
     const channel = supabase.channel(`xp-progress-${userId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.USER_XP, filter: `user_id=eq.${userId}` }, sync)
-      .subscribe(status => { if (status === 'SUBSCRIBED') { sync(); void startForegroundQueueProcessor(); } });
-    return () => { unsubscribe(); state.remove(); void supabase.removeChannel(channel); };
+      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.NOTIFICATION_SETTINGS, filter: `user_id=eq.${userId}` }, syncSettings)
+      .subscribe(status => { if (status === 'SUBSCRIBED') { sync(); syncSettings(); void startForegroundQueueProcessor(); } });
+    return () => { unsubscribe(); unsubscribeOnline(); state.remove(); void supabase.removeChannel(channel); void cancelStreakReminders(userId, true); };
   }, [userId, queryClient, watch]);
   return { ...query, refresh, setTimeZone, acknowledge, acknowledgeEntry };
 }

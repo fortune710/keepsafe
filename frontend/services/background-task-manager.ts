@@ -6,7 +6,7 @@ import { convertToArrayBuffer, getContentType, getFileExtension, getTimefromTime
 import { RenderedMediaCanvasItem } from '@/types/capture';
 import { deviceStorage } from './device-storage';
 import { XpService } from './xp-service';
-import { scheduleStreakReminder } from './streak-reminder';
+import { reconcileStreakReminders } from './streak-reminder';
 import { EntryService } from './entry-service';
 import { TimeCapsuleService } from './time-capsule-service';
 import { TimeCapsuleDraft } from '@/components/capture/time-capsule-config';
@@ -53,6 +53,12 @@ const createTimeCapsuleWithRetry = async (
 const QUEUE_STORAGE_KEY = 'entry_processing_queue';
 let isProcessingQueue = false;
 let inMemoryQueue: EntryProcessingData[] | null = null;
+let queueLock: Promise<unknown> = Promise.resolve();
+async function updateQueue(update: (queue: EntryProcessingData[]) => EntryProcessingData[]): Promise<void> {
+  const operation = queueLock.then(async () => saveQueue(update([...(await loadQueue())])));
+  queueLock = operation.catch(() => undefined);
+  await operation;
+}
 
 const loadQueue = async (): Promise<EntryProcessingData[]> => {
   if (inMemoryQueue) return inMemoryQueue;
@@ -204,9 +210,6 @@ const processEntry = async (data: EntryProcessingData): Promise<{ success: boole
       }
     }
 
-    void XpService.refresh(data.userId).then(cache => {
-      if (cache.snapshot?.current_streak) return scheduleStreakReminder(data.userId, cache.snapshot.current_streak, cache.snapshot.time_zone ?? 'UTC');
-    }).catch(() => undefined);
     try {
       await rememberLastUsedDiary(data.userId, data.diaryId || data.userId);
     } catch (error) {
@@ -298,8 +301,9 @@ export async function startForegroundQueueProcessor(): Promise<void> {
           if (!/invalid|not authorized|permission denied/i.test(result.error || '')) continue;
           await XpService.discard(next.userId, next.entryId).catch(() => undefined);
         }
-        const queue = await loadQueue();
-        await saveQueue(queue.filter((item) => item.idempotencyKey !== next!.idempotencyKey));
+        await updateQueue(queue => queue.filter((item) => item.idempotencyKey !== next!.idempotencyKey));
+        if (result.success) await XpService.refresh(next.userId).catch(() => undefined);
+        await reconcileStreakReminders(next.userId).catch(() => undefined);
       } catch (err) {
         logger.error('Queue item processing failed, leaving as-is for retry:', err);
       }
@@ -314,18 +318,14 @@ export async function startForegroundQueueProcessor(): Promise<void> {
  */
 export async function scheduleEntryProcessing(data: EntryProcessingData): Promise<void> {
   try {
-    // Check if entry with this idempotency key already exists in queue
-    const queue = await loadQueue();
-    const existingEntry = queue.find(item => item.idempotencyKey === data.idempotencyKey);
-
-    if (existingEntry) {
-      console.log('Entry with idempotency key already in queue, skipping duplicate:', data.idempotencyKey);
-      return;
-    }
-
-    // Enqueue and kick off the foreground processor
-    queue.push(data);
-    await saveQueue(queue);
+    let added = false;
+    await updateQueue(queue => {
+      if (queue.some(item => item.idempotencyKey === data.idempotencyKey)) return queue;
+      added = true;
+      return [...queue, data];
+    });
+    if (!added) return;
+    await reconcileStreakReminders(data.userId).catch(() => undefined);
     console.log('Queued entry for processing:', data.entryId);
     await XpService.estimate(data.userId, data.entryId).catch(() => undefined);
 
@@ -366,14 +366,8 @@ export async function retryEntryProcessing(data: EntryProcessingData): Promise<v
     error: null
   });
 
-  // Re-enqueue the task (check for duplicates)
-  const queue = await loadQueue();
-  const existingEntry = queue.find(item => item.idempotencyKey === data.idempotencyKey);
-
-  if (!existingEntry) {
-    queue.push(data);
-    await saveQueue(queue);
-  }
+  await updateQueue(queue => queue.some(item => item.idempotencyKey === data.idempotencyKey) ? queue : [...queue, data]);
+  await reconcileStreakReminders(data.userId).catch(() => undefined);
   await XpService.estimate(data.userId, data.entryId).catch(() => undefined);
   void startForegroundQueueProcessor();
 }

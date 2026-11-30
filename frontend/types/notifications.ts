@@ -29,5 +29,6 @@ export enum NotificationSettings {
     FRIEND_REQUESTS = 'friend_requests',
     PUSH_NOTIFICATIONS = 'push_notifications',
     ENTRY_REMINDER = 'entry_reminder',
+    STREAK_REMINDERS = 'streak_reminders',
     FRIEND_ACTIVITY = 'friend_activity',
 }

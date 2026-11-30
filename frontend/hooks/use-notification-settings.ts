@@ -10,10 +10,12 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import { LocalNotificationService } from '@/services/local-notification-service';
+import { cancelStreakReminders, reconcileStreakReminders } from '@/services/streak-reminder';
 
 const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettingsMap = {
   [NotificationSettings.PUSH_NOTIFICATIONS]: true,
   [NotificationSettings.FRIEND_ACTIVITY]: true,
+  [NotificationSettings.STREAK_REMINDERS]: true,
   [NotificationSettings.ENTRY_REMINDER]: false,
   [NotificationSettings.FRIEND_REQUESTS]: true,
 };
@@ -62,6 +64,8 @@ export function useNotificationSettings(): UseNotificationSettingsResult {
 
       queryClient.setQueryData<NotificationSettingsMap>(queryKey, next);
 
+      if (user?.id && !next[NotificationSettings.STREAK_REMINDERS]) await cancelStreakReminders(user.id);
+
       //If user disbaled notifications, cancel all scheduled notifications
       if (!next[NotificationSettings.PUSH_NOTIFICATIONS]) {
         await LocalNotificationService.cancelAllScheduledNotifications();
@@ -75,6 +79,7 @@ export function useNotificationSettings(): UseNotificationSettingsResult {
       }
     },
     onSettled: () => {
+      if (user?.id) void reconcileStreakReminders(user.id);
       queryClient.invalidateQueries({ queryKey });
     },
   });
@@ -93,6 +98,7 @@ export function useNotificationSettings(): UseNotificationSettingsResult {
       if (!nextPushEnabled) {
         // Turning off push disables all notifications
         saveSettings({
+          [NotificationSettings.STREAK_REMINDERS]: currentSettings[NotificationSettings.STREAK_REMINDERS],
           [NotificationSettings.PUSH_NOTIFICATIONS]: false,
           [NotificationSettings.FRIEND_ACTIVITY]: false,
           [NotificationSettings.ENTRY_REMINDER]: false,
@@ -106,7 +112,8 @@ export function useNotificationSettings(): UseNotificationSettingsResult {
         // If we can't support push tokens on this device/platform, keep disabled.
         if (!Device.isDevice || (Platform.OS !== 'ios' && Platform.OS !== 'android')) {
           saveSettings({
-            [NotificationSettings.PUSH_NOTIFICATIONS]: false,
+            [NotificationSettings.STREAK_REMINDERS]: currentSettings[NotificationSettings.STREAK_REMINDERS],
+          [NotificationSettings.PUSH_NOTIFICATIONS]: false,
             [NotificationSettings.FRIEND_ACTIVITY]: false,
             [NotificationSettings.ENTRY_REMINDER]: false,
             [NotificationSettings.FRIEND_REQUESTS]: false,
@@ -130,7 +137,8 @@ export function useNotificationSettings(): UseNotificationSettingsResult {
         if (finalStatus !== 'granted') {
           // Denied: keep everything off and persist.
           saveSettings({
-            [NotificationSettings.PUSH_NOTIFICATIONS]: false,
+            [NotificationSettings.STREAK_REMINDERS]: currentSettings[NotificationSettings.STREAK_REMINDERS],
+          [NotificationSettings.PUSH_NOTIFICATIONS]: false,
             [NotificationSettings.FRIEND_ACTIVITY]: false,
             [NotificationSettings.ENTRY_REMINDER]: false,
             [NotificationSettings.FRIEND_REQUESTS]: false,
@@ -141,6 +149,7 @@ export function useNotificationSettings(): UseNotificationSettingsResult {
         // Granted: if this is the first time, default everything to true; otherwise keep other prefs as-is.
         if (created) {
           saveSettings({
+            [NotificationSettings.STREAK_REMINDERS]: currentSettings[NotificationSettings.STREAK_REMINDERS],
             [NotificationSettings.PUSH_NOTIFICATIONS]: true,
             [NotificationSettings.FRIEND_ACTIVITY]: true,
             [NotificationSettings.ENTRY_REMINDER]: true,
@@ -159,7 +168,7 @@ export function useNotificationSettings(): UseNotificationSettingsResult {
     }
 
     // For other settings, only allow toggle if push is enabled
-    if (!pushCurrentlyEnabled) {
+    if (!pushCurrentlyEnabled && id !== NotificationSettings.STREAK_REMINDERS) {
       return;
     }
 
