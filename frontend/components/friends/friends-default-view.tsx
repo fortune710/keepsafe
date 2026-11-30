@@ -11,6 +11,7 @@ import { TAB_BAR_CONTENT_PADDING } from '@/constants/tab-bar';
 import { GlassSurface } from '@/components/glass-surface';
 
 interface FriendsDefaultViewProps {
+    blurTarget: React.RefObject<View | null>;
     allFriends: any[];
     suggestedFriends: SuggestedFriend[];
     onSearchToggle: (mode: Exclude<SearchMode, null>) => void;
@@ -26,6 +27,7 @@ interface FriendsDefaultViewProps {
  * Default view for the Friends screen when not searching.
  */
 export function FriendsDefaultView({
+    blurTarget,
     allFriends,
     suggestedFriends,
     onSearchToggle,
@@ -64,7 +66,7 @@ export function FriendsDefaultView({
                     onPress={openSearchView}
                     activeOpacity={0.7}
                 >
-                    <GlassSurface intensity={90} tint="light" style={StyleSheet.absoluteFill} pointerEvents="none" />
+                    <GlassSurface intensity={90} tint="light" blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" style={StyleSheet.absoluteFill} pointerEvents="none" />
                     <Search color="#94A3B8" strokeWidth={3} size={20} />
                     <Text style={styles.searchPlaceholder}>Search contacts</Text>
                 </TouchableOpacity>

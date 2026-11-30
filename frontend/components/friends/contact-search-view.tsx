@@ -6,6 +6,7 @@ import { ContactSearchResult } from '@/hooks/use-contact-search';
 import { TAB_BAR_CONTENT_PADDING } from '@/constants/tab-bar';
 
 interface ContactSearchViewProps {
+    blurTarget: React.RefObject<View | null>;
     searchQuery: string;
     onSearch: (query: string) => void;
     onClose: () => void;
@@ -21,6 +22,7 @@ interface ContactSearchViewProps {
  */
 export function ContactSearchView(props: ContactSearchViewProps) {
     const {
+        blurTarget,
         onSearch,
         onClose,
         isContactSearchLoading,
@@ -32,6 +34,7 @@ export function ContactSearchView(props: ContactSearchViewProps) {
     return (
         <>
             <FriendSearchBar
+                blurTarget={blurTarget}
                 isVisible={true}
                 onClose={onClose}
                 onSearch={onSearch}

@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { LayoutAnimation, Platform, StyleSheet, UIManager, View } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { AccessibilityInfo, Animated, Easing, LayoutAnimation, Platform, StyleSheet, UIManager, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
+import { BlurTargetView } from 'expo-blur';
 
 import { useFriends } from '@/hooks/use-friends';
 import { useAuthContext } from '@/providers/auth-provider';
@@ -36,10 +37,23 @@ export default function FriendsScreen() {
   const { profile } = useAuthContext();
   const { refresh } = useLocalSearchParams();
   const { toast: showToast } = useToast();
-  const reduceMotion = useReducedMotion();
+  const initialReduceMotion = useReducedMotion();
+  const [reduceMotion, setReduceMotion] = useState(initialReduceMotion);
+  const webOpacity = useRef(new Animated.Value(1)).current;
+  const blurTarget = useRef<View>(null);
 
   useEffect(() => {
     if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
+    let active = true;
+    let changed = false;
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', value => {
+      changed = true;
+      setReduceMotion(value);
+    });
+    void AccessibilityInfo.isReduceMotionEnabled().then(value => {
+      if (active && !changed) setReduceMotion(value);
+    });
+    return () => { active = false; subscription.remove(); };
   }, []);
 
   const {
@@ -143,7 +157,10 @@ export default function FriendsScreen() {
   };
 
   const handleSearchToggle = (mode: Exclude<SearchMode, null>) => {
-    if (!reduceMotion) {
+    if (!reduceMotion && Platform.OS === 'web') {
+      webOpacity.setValue(0);
+      Animated.timing(webOpacity, { toValue: 1, duration: 220, easing: Easing.in(Easing.ease), useNativeDriver: false }).start();
+    } else if (!reduceMotion) {
       LayoutAnimation.configureNext({
         duration: 220,
         create: { type: LayoutAnimation.Types.easeIn, property: LayoutAnimation.Properties.opacity },
@@ -188,13 +205,14 @@ export default function FriendsScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <BlurTargetView ref={blurTarget} style={[StyleSheet.absoluteFill, { backgroundColor: Colors.background }]} pointerEvents="none" />
       {!isSearching && (
         <View>
           <FriendsHeader title="Friends" />
         </View>
       )}
 
-      <View style={styles.viewContainer}>
+      <Animated.View style={[styles.viewContainer, Platform.OS === 'web' && { opacity: webOpacity }]}>
         {error ? (
           <ErrorState
             title="Unable to Load Friends"
@@ -205,6 +223,7 @@ export default function FriendsScreen() {
           <LoadingState message="Loading friends..." />
         ) : searchMode === 'contacts' ? (
           <ContactSearchView
+            blurTarget={blurTarget}
             searchQuery={searchQuery}
             onSearch={handleSearch}
             onClose={() => handleSearchToggle('contacts')}
@@ -215,6 +234,7 @@ export default function FriendsScreen() {
           />
         ) : searchMode === 'friends' ? (
           <FriendsSearchView
+            blurTarget={blurTarget}
             searchQuery={searchQuery}
             onSearch={handleSearch}
             onClose={() => handleSearchToggle('friends')}
@@ -226,6 +246,7 @@ export default function FriendsScreen() {
           />
         ) : (
           <FriendsDefaultView
+            blurTarget={blurTarget}
             allFriends={allFriends}
             suggestedFriends={suggestedFriends}
             onSearchToggle={handleSearchToggle}
@@ -238,7 +259,7 @@ export default function FriendsScreen() {
           />
         )}
         {!isSearching && <HeaderFade style={styles.headerFade} />}
-      </View>
+      </Animated.View>
     </SafeAreaView>
   );
 }

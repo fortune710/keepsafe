@@ -5,6 +5,7 @@ import { Colors } from '@/lib/constants';
 import { GlassSurface } from '@/components/glass-surface';
 
 interface FriendSearchBarProps {
+  blurTarget: React.RefObject<View | null>;
   isVisible: boolean;
   onClose: () => void;
   onSearch: (query: string) => void;
@@ -12,6 +13,7 @@ interface FriendSearchBarProps {
 }
 
 export default function FriendSearchBar({
+  blurTarget,
   isVisible,
   onClose,
   onSearch,
@@ -41,7 +43,7 @@ export default function FriendSearchBar({
   return (
     <View style={styles.container}>
       <View style={styles.searchContainer}>
-        <GlassSurface intensity={90} tint="light" style={StyleSheet.absoluteFill} pointerEvents="none" />
+        <GlassSurface intensity={90} tint="light" blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" style={StyleSheet.absoluteFill} pointerEvents="none" />
         <Search color="#94A3B8" size={20} style={styles.searchIcon} />
         <TextInput
           style={styles.searchInput}
