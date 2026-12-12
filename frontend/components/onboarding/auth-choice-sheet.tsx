@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
     gap: verticalScale(12),
   },
   primaryButton: {
-    borderRadius: 18,
+    borderRadius: 36,
   },
   primaryButtonText: {
     color: 'white',
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Figtree-SemiBold',
   },
   secondaryButton: {
-    borderRadius: 18,
+    borderRadius: 36,
     paddingVertical: 16,
     alignItems: 'center',
     justifyContent: 'center',

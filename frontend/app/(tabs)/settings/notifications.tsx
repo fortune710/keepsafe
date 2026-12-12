@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Switch } from 'react-native';
 import { router } from 'expo-router';
-import { Bell, Users, Calendar, UserPlus } from 'lucide-react-native';
+import { BellRing, UsersRound, CalendarClock, UserRoundPlus } from 'lucide-react-native';
 import { BackButton } from '@/components/back-button';
 import { NotificationSettings } from '@/types/notifications';
 import { useNotificationSettings } from '@/hooks/use-notification-settings';
@@ -26,28 +26,28 @@ const DEFAULT_SETTINGS: NotificationSetting[] = [
     id: NotificationSettings.PUSH_NOTIFICATIONS,
     title: 'Push Notifications',
     description: 'Receive notifications on your device',
-    icon: Bell,
+    icon: BellRing,
     enabled: true,
   },
   {
     id: NotificationSettings.FRIEND_ACTIVITY,
     title: 'Friend Activity',
     description: 'When friends share moments with you',
-    icon: Users,
+    icon: UsersRound,
     enabled: true,
   },
   {
     id: NotificationSettings.ENTRY_REMINDER,
     title: 'Memory Reminders',
     description: 'Daily prompts to capture moments',
-    icon: Calendar,
+    icon: CalendarClock,
     enabled: false,
   },
   {
     id: NotificationSettings.FRIEND_REQUESTS,
     title: 'Friend Requests',
     description: 'When someone sends you a friend request or accepts your request',
-    icon: UserPlus,
+    icon: UserRoundPlus,
     enabled: true,
   },
 ];

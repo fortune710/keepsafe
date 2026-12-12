@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scale, verticalScale } from 'react-native-size-matters';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-const SHEET_GAP = verticalScale(8);
+const SHEET_GAP = verticalScale(6);
 // Extra breathing room between the sheet and the keyboard when it's open.
 const KEYBOARD_GAP = verticalScale(12);
 
@@ -44,7 +44,7 @@ export function BottomSheet({
 
   const backdropOpacity = useSharedValue(0);
   const sheetTranslateY = useSharedValue(SCREEN_HEIGHT);
-  const restingMarginBottom = insets.bottom - (SHEET_GAP + 10);
+  const restingMarginBottom = Math.max(0, insets.bottom - (SHEET_GAP + 10));
 
   useEffect(() => {
     if (visible) {
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
     marginHorizontal: SHEET_GAP,
     backgroundColor: 'white',
     borderRadius: scale(36),
-    paddingTop: verticalScale(12),
+    paddingTop: verticalScale(10),
     overflow: 'hidden',
   },
   handle: {
@@ -164,6 +164,6 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
     backgroundColor: '#E2E8F0',
-    marginBottom: verticalScale(12),
+    marginBottom: verticalScale(10),
   },
 });
