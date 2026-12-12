@@ -84,7 +84,8 @@ export default function DetailsScreen() {
   const captionFocused = useRef(false);
   useEffect(() => {
     const listener = Keyboard.addListener('keyboardDidShow', () => {
-      if (captionFocused.current) detailsScrollRef.current?.scrollToEnd({ animated: true });
+      if (!captionFocused.current) return;
+      detailsScrollRef.current?.scrollToEnd({ animated: true });
     });
     return () => listener.remove();
   }, []);

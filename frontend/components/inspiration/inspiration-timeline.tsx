@@ -84,7 +84,7 @@ export function InspirationTimeline({ days, isLoading, error, placesError, onEna
     <Image source={require('@/assets/illustrations/empty-diary.png')} style={styles.emptyIllustration} contentFit="contain" accessible={false} />
     <Text style={styles.emptyTitle}>Your week is waiting</Text>
     <Text style={styles.emptyCopy}>Photos with people, new contacts, and places you visit will collect here — privately on your device.</Text>
-    {isPlacesEnabled ? <Text style={styles.enabledCopy}>Places visited is on. New moments will appear here as they’re found.</Text> : <Pressable accessibilityRole="button" onPress={onEnablePlaces} disabled={isPlacesUpdating} style={styles.enableButton}><Text style={styles.enableText}>{isPlacesUpdating ? 'Finding your place…' : 'Turn on places visited'}</Text></Pressable>}
+    {!isPlacesEnabled ? <Pressable accessibilityRole="button" onPress={onEnablePlaces} disabled={isPlacesUpdating} style={styles.enableButton}><Text style={styles.enableText}>{!isPlacesUpdating ? 'Turn on places visited' : 'Finding your place…'}</Text></Pressable> : <Text style={styles.enabledCopy}>Places visited is on. New moments will appear here as they’re found.</Text>}
     {placesError && <Text style={styles.error}>{placesError.message}</Text>}
     {error && <Text style={styles.error}>Some sources could not be loaded. Please try again later.</Text>}
   </ScrollView>;
