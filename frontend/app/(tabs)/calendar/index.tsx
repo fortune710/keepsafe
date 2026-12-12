@@ -10,7 +10,7 @@ import { MILESTONES, milestoneForXp, THRESHOLDS } from '@/lib/xp/progression';
 import { useAuthContext } from '@/providers/auth-provider';
 import { verticalScale } from 'react-native-size-matters';
 import { FlashList } from '@shopify/flash-list';
-import { formatMonthYear, formatDateWithoutYear, generateMonths, getDaysInMonth, hasEntries, dayNames, getDefaultAvatarUrl } from '@/lib/utils';
+import { calendarDateKey, formatMonthYear, formatDateWithoutYear, generateMonths, getDaysInMonth, hasEntries, dayNames, getDefaultAvatarUrl } from '@/lib/utils';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTimezone } from '@/hooks/use-timezone';
 import { Colors } from '@/lib/constants';
@@ -55,8 +55,7 @@ export default function CalendarScreen() {
   const months = generateMonths();
 
   const handleDayPress = (day: number, monthDate: Date) => {
-    const selectedDate = new Date(monthDate.getFullYear(), monthDate.getMonth(), day);
-    const dateString = selectedDate.toISOString().split('T')[0];
+    const dateString = calendarDateKey(day, monthDate);
 
     if (hasEntries(day, monthDate, entriesData)) {
       router.push({
@@ -201,6 +200,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 10,
+    backgroundColor: Colors.background,
   },
   header: {
     flexDirection: 'row',

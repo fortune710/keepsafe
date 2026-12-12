@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { TABLES } from '@/constants/supabase';
 import { Database } from '@/types/database';
 import { deviceStorage } from './device-storage';
+import { entriesUserIdSchema } from '@/lib/validations/entries';
 
 type Entry = Database['public']['Tables']['entries']['Row'];
 type EntryInsert = Database['public']['Tables']['entries']['Insert'];
@@ -18,29 +19,35 @@ export class EntryService {
   static async getEntries(userId: string): Promise<Entry[]> {
     if (!userId) return [];
 
-    // Try to get cached entries first
-    const cachedEntries = await deviceStorage.getEntries(userId);
-    if (cachedEntries && cachedEntries.length > 0) {
-      return cachedEntries;
+    const validUserId = entriesUserIdSchema.parse(userId);
+    const pageSize = 500;
+    const serverEntries: Entry[] = [];
+    let cursor: Pick<Entry, 'created_at' | 'id'> | undefined;
+    for (;;) {
+      let query = supabase
+        .from(TABLES.ENTRIES)
+        .select('*')
+        .eq('user_id', validUserId)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(pageSize);
+      if (cursor) {
+        query = query.or(`created_at.lt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.lt.${cursor.id})`);
+      }
+      const { data, error } = await query;
+      if (error) {
+        const cachedEntries = (await deviceStorage.getEntries(validUserId) ?? []).filter((entry) => entry.user_id === validUserId);
+        if (cachedEntries.length) return cachedEntries;
+        throw new Error(error.message);
+      }
+      const page = data ?? [];
+      serverEntries.push(...page);
+      if (page.length < pageSize) break;
+      cursor = page[page.length - 1];
     }
-
-    const { data, error } = await supabase
-      .from(TABLES.ENTRIES)
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(20);
-
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    // Cache the entries data
-    if (data && data.length > 0) {
-      await deviceStorage.setEntries(userId, data);
-    }
-
-    return data || [];
+    // setEntries merges local captures under the same lock used by save operations.
+    await deviceStorage.setEntries(validUserId, serverEntries);
+    return (await deviceStorage.getEntries(validUserId) ?? []).filter((entry) => entry.user_id === validUserId);
   }
 
   // Create a new entry

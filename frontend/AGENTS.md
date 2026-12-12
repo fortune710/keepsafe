@@ -1,6 +1,8 @@
 ## AGENTS.md
 
 ## General Guidelines
+0. Empty states must follow the diary entries empty-state convention: centered inline illustration, title and explanatory text, with a purple pill-shaped action when applicable. Do not place empty states in cards or bottom sheets. See `app/(tabs)/diary/entries.tsx`.
+
 1. Always try to make optimistic updates and save data locally where possible to make UX feel snappy.
 
 2. When integrating third-party expo packages and/or building new features, enxure compatibility of libraries involved on both iOS and Android. If a package works only for one platform, ensure to find an alternative package for the other platform.
@@ -39,4 +41,4 @@ if (!friends) return;
 doSomething(); // ✅ good
 ```
 
-2. Always removed unused imports 
+2. Always removed unused imports

@@ -1,5 +1,6 @@
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Camera, MapPin } from 'lucide-react-native';
+import { Image } from 'expo-image';
+import { scale, verticalScale } from 'react-native-size-matters';
 import { InspirationDay, InspirationItem } from '@/types/inspiration';
 import { MediaMemoryCard } from './media-memory-card';
 import { NewContactCard } from './new-contact-card';
@@ -80,12 +81,12 @@ export function InspirationTimeline({ days, isLoading, error, placesError, onEna
   };
   if (isLoading) return <View style={styles.center}><ActivityIndicator color="#8B5CF6" /><Text style={styles.muted}>Gathering this week’s moments…</Text></View>;
   if (!days.length) return <ScrollView contentContainerStyle={styles.empty}>
-    <View style={styles.emptyIcon}><Camera size={24} color="#7C3AED" /></View>
+    <Image source={require('@/assets/illustrations/empty-diary.png')} style={styles.emptyIllustration} contentFit="contain" accessible={false} />
     <Text style={styles.emptyTitle}>Your week is waiting</Text>
     <Text style={styles.emptyCopy}>Photos with people, new contacts, and places you visit will collect here — privately on your device.</Text>
-    <Pressable onPress={onEnablePlaces} disabled={isPlacesUpdating || isPlacesEnabled} style={[styles.enableButton, isPlacesEnabled && styles.enableButtonOn]}><MapPin size={16} color="#fff" /><Text style={styles.enableText}>{isPlacesUpdating ? 'Finding your place…' : isPlacesEnabled ? 'Places visited is on' : 'Turn on places visited'}</Text></Pressable>
+    {!isPlacesEnabled ? <Pressable accessibilityRole="button" onPress={onEnablePlaces} disabled={isPlacesUpdating} style={styles.enableButton}><Text style={styles.enableText}>{!isPlacesUpdating ? 'Turn on places visited' : 'Finding your place…'}</Text></Pressable> : <Text style={styles.enabledCopy}>Places visited is on. New moments will appear here as they’re found.</Text>}
     {placesError && <Text style={styles.error}>{placesError.message}</Text>}
-    {error && <Text style={styles.error}>Some sources could not be loaded. Pull down to try again.</Text>}
+    {error && <Text style={styles.error}>Some sources could not be loaded. Please try again later.</Text>}
   </ScrollView>;
 
   return <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -105,12 +106,12 @@ const styles = StyleSheet.create({
   wide: { width: '100%' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 10 },
   muted: { fontFamily: 'Figtree-Regular', color: '#64748B', fontSize: 14 },
-  empty: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  emptyIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#F3E8FF', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  emptyTitle: { fontFamily: 'Figtree-SemiBold', color: '#1E293B', fontSize: 20 },
-  emptyCopy: { fontFamily: 'Figtree-Regular', color: '#64748B', fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: 8, maxWidth: 290 },
-  enableButton: { marginTop: 22, flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: '#7C3AED', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12 },
-  enableButtonOn: { backgroundColor: '#0F766E' },
-  enableText: { color: '#fff', fontFamily: 'Figtree-SemiBold', fontSize: 14 },
+  empty: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32, paddingBottom: TAB_BAR_CONTENT_PADDING },
+  emptyIllustration: { width: scale(150), height: scale(150), marginBottom: verticalScale(12) },
+  emptyTitle: { color: '#1E293B', fontSize: 20, fontWeight: '600', textAlign: 'center', marginBottom: 8 },
+  emptyCopy: { color: '#64748B', fontSize: 16, lineHeight: 22, textAlign: 'center', marginBottom: 24 },
+  enableButton: { alignItems: 'center', backgroundColor: '#8B5CF6', borderRadius: 36, paddingHorizontal: 24, paddingVertical: 12 },
+  enabledCopy: { color: '#0F766E', fontFamily: 'Figtree-Medium', fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 18 },
+  enableText: { color: '#fff', fontWeight: '600', fontSize: 16 },
   error: { color: '#B45309', fontFamily: 'Figtree-Regular', fontSize: 12, textAlign: 'center', marginTop: 14 },
 });

@@ -11,6 +11,11 @@ jest.mock('@/components/entries/entry-audio-view', () => () => null);
 jest.mock('expo-video', () => ({ VideoView: () => null }));
 
 describe("Vault Canvas Tests", () => {
+    test('renders a photo even when a legacy attachment has no transforms', () => {
+        const items = [{ id: 'legacy-text', type: 'text', text: 'Memory' }] as unknown as RenderedMediaCanvasItem[];
+        const screen = render(<VaultCanvas uri="file://memory.jpg" items={items} type="photo" />);
+        expect(screen.getByTestId('vault-canvas-image')).toBeTruthy();
+    });
     test("renders only image when there are no canvas items", () => {
         const expectedTestId = "vault-canvas-image";
 

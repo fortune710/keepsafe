@@ -14,7 +14,7 @@ import { DateContainer } from '@/components/date-container';
 import AudioPreviewPopover from '@/components/capture/music/audio-preview-popover';
 import { MusicTag } from '@/types/capture';
 import { useResponsive } from '@/hooks/use-responsive';
-import { ChevronLeft, Filter, MoreHorizontal, Pencil, Trash2 } from 'lucide-react-native';
+import { ChevronLeft, ListFilter, MoreHorizontal, Pencil, Trash2 } from 'lucide-react-native';
 import { GlassSurface } from '@/components/glass-surface';
 import { Colors } from '@/lib/constants';
 import NewEntriesIndicator from '@/components/new-entries-indicator';
@@ -385,7 +385,7 @@ export default function DiaryEntriesScreen() {
             <View style={styles.headerActionsBorder} pointerEvents="none" />
             {showFilter && (
               <Pressable style={styles.headerAction} onPress={() => { setIsDiaryMenuVisible(false); setIsFriendFilterVisible(true); }} accessibilityRole="button" accessibilityLabel={friendFilterAccessibilityLabel} accessibilityHint="Opens the friend filter menu">
-                <Filter color={selectedFriend ? '#8B5CF6' : '#64748B'} size={24} />
+                <ListFilter color={selectedFriend ? '#8B5CF6' : '#64748B'} size={24} />
               </Pressable>
             )}
             {currentDiary && (

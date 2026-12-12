@@ -19,6 +19,7 @@ export default function TimeCapsuleCard({ capsule, onPress }: TimeCapsuleCardPro
   return (
     <VaultEntryCard
       entry={entry}
+      rotationKey={capsule.entry_id}
       showAuthor={false}
       footer={<View style={styles.footer}><Text style={styles.dateText}>{getRelativeDate(capsule.created_at)}</Text></View>}
       onPress={() => onPress(capsule)}

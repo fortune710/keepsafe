@@ -5,7 +5,8 @@ import Animated, { SlideInRight, SlideOutRight } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { ChevronLeft, CircleAlert as AlertCircle } from 'lucide-react-native';
 import VaultEntryCard from '@/components/entries/vault-entry-card';
-import { useUserEntries } from '@/hooks/use-user-entries';
+import { useEntries } from '@/hooks/use-entries';
+import { useAuthContext } from '@/providers/auth-provider';
 import { DateContainer } from '@/components/date-container';
 import { EntryPage } from '@/components/entries/entry-page';
 import { FlashList } from '@shopify/flash-list';
@@ -14,20 +15,25 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import { useTimezone } from '@/hooks/use-timezone';
 import { Colors } from '@/lib/constants';
 import { TAB_BAR_CONTENT_PADDING } from '@/constants/tab-bar';
+import { EntryWithProfile } from '@/types/entries';
 
 export default function CalendarDayScreen() {
   const { date } = useLocalSearchParams();
-  const { entries, isLoading, error } = useUserEntries();
+  const { user, profile } = useAuthContext();
+  const { entries, isLoading, error } = useEntries(user?.id);
   const { getLocalDateString, isUTC } = useTimezone();
   const [headerHeight, setHeaderHeight] = useState(verticalScale(110));
 
   const selectedDate = date as string;
-  console.log(selectedDate);
 
   // Filter entries for the selected date
   const dayEntries = React.useMemo(() => {
-    return getEntriesForDate(selectedDate, entries, { getLocalDateString, isUTC });
-  }, [entries, selectedDate, getLocalDateString, isUTC]);
+    const entriesWithProfile = entries.map((entry) => ({
+      ...entry,
+      profile: profile?.id === entry.user_id ? profile : (entry as EntryWithProfile).profile?.id === entry.user_id ? (entry as EntryWithProfile).profile : { id: entry.user_id, email: '', full_name: null, username: null, avatar_url: null, bio: null, created_at: entry.created_at, updated_at: entry.updated_at },
+    }));
+    return getEntriesForDate(selectedDate, entriesWithProfile, { getLocalDateString, isUTC });
+  }, [entries, profile, selectedDate, getLocalDateString, isUTC]);
 
   // Swipe right gesture to go back
   const swipeRightGesture = Gesture.Pan()

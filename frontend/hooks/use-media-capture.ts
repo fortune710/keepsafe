@@ -196,18 +196,8 @@ export function useMediaCapture(onAudioCompleted?: (capture: MediaCapture) => vo
           return null;
         }
 
-        // Request media library permissions
-        const { status } =
-          await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (status !== 'granted') {
-          Alert.alert(
-            'Permission Required',
-            'Please grant media library permission to access photos and videos.',
-          );
-          return null;
-        }
-
-        // Launch the image/video picker
+        // The system picker grants access to the selected asset without broad
+        // library permission. Launch immediately, including on mobile web.
         const result = await ImagePicker.launchImageLibraryAsync({
           mediaTypes: ['images', 'videos'],
           allowsEditing: true,
