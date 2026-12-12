@@ -15,6 +15,7 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import { useTimezone } from '@/hooks/use-timezone';
 import { Colors } from '@/lib/constants';
 import { TAB_BAR_CONTENT_PADDING } from '@/constants/tab-bar';
+import { EntryWithProfile } from '@/types/entries';
 
 export default function CalendarDayScreen() {
   const { date } = useLocalSearchParams();
@@ -29,7 +30,7 @@ export default function CalendarDayScreen() {
   const dayEntries = React.useMemo(() => {
     const entriesWithProfile = entries.map((entry) => ({
       ...entry,
-      profile: profile ?? { id: entry.user_id, email: '', full_name: null, username: null, avatar_url: null, bio: null, created_at: entry.created_at, updated_at: entry.updated_at },
+      profile: profile?.id === entry.user_id ? profile : (entry as EntryWithProfile).profile?.id === entry.user_id ? (entry as EntryWithProfile).profile : { id: entry.user_id, email: '', full_name: null, username: null, avatar_url: null, bio: null, created_at: entry.created_at, updated_at: entry.updated_at },
     }));
     return getEntriesForDate(selectedDate, entriesWithProfile, { getLocalDateString, isUTC });
   }, [entries, profile, selectedDate, getLocalDateString, isUTC]);

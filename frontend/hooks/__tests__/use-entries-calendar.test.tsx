@@ -75,3 +75,26 @@ test('a storage notification does not replace a newer server entry with stale ca
   const entries = client.getQueryData<{ created_at: string }[]>(['entries', 'user-1']);
   expect(entries?.[0].created_at).toBe('2026-03-07T12:00:00Z');
 });
+
+test('does not regress a completed entry when storage still has a pending copy', async () => {
+  (EntryService.getEntries as jest.Mock).mockResolvedValueOnce([{ id: 'entry-a', user_id: 'user-1', status: 'completed', created_at: '2026-03-06T12:00:00Z' }]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => useEntries('user-1'), { wrapper });
+  await waitFor(() => expect(result.current.entries).toHaveLength(1));
+  (deviceStorage.getEntries as jest.Mock).mockResolvedValue([{ id: 'entry-a', user_id: 'user-1', status: 'pending', created_at: '2026-03-06T12:00:00Z' }]);
+  await act(async () => { mockEntriesChanged?.({ userId: 'user-1' }); });
+  await waitFor(() => expect(deviceStorage.getEntries).toHaveBeenCalledTimes(2));
+  expect(result.current.entries[0].status).toBe('completed');
+});
+
+test('updates a pending entry to processing from storage', async () => {
+  (EntryService.getEntries as jest.Mock).mockResolvedValueOnce([{ id: 'entry-a', user_id: 'user-1', status: 'pending', created_at: '2026-03-06T12:00:00Z' }]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => useEntries('user-1'), { wrapper });
+  await waitFor(() => expect(result.current.entries).toHaveLength(1));
+  (deviceStorage.getEntries as jest.Mock).mockResolvedValue([{ id: 'entry-a', user_id: 'user-1', status: 'processing', created_at: '2026-03-06T12:00:00Z' }]);
+  await act(async () => { mockEntriesChanged?.({ userId: 'user-1' }); });
+  await waitFor(() => expect(result.current.entries[0].status).toBe('processing'));
+});

@@ -70,7 +70,7 @@ export function useEntries(userId?: string): UseEntriesResult {
         queryClient.setQueryData<EntryWithProfile[]>(['entries', userId], (current = []) => {
           const byId = new Map(current.filter((entry) => !entry.status || entry.status === 'completed').map((entry) => [entry.id, entry]));
           ownEntries.forEach((entry) => {
-            if (byId.has(entry.id) && (!entry.status || entry.status === 'completed')) return;
+            if (byId.has(entry.id)) return;
             byId.set(entry.id, entry);
           });
           return [...byId.values()];

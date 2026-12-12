@@ -20,30 +20,34 @@ export class EntryService {
     if (!userId) return [];
 
     const validUserId = entriesUserIdSchema.parse(userId);
-    const cachedEntries = (await deviceStorage.getEntries(validUserId) ?? []).filter((entry) => entry.user_id === validUserId);
     const pageSize = 500;
     const serverEntries: Entry[] = [];
-    for (let offset = 0; ; offset += pageSize) {
-      const { data, error } = await supabase
+    let cursor: Pick<Entry, 'created_at' | 'id'> | undefined;
+    for (;;) {
+      let query = supabase
         .from(TABLES.ENTRIES)
         .select('*')
         .eq('user_id', validUserId)
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
-        .range(offset, offset + pageSize - 1);
+        .limit(pageSize);
+      if (cursor) {
+        query = query.or(`created_at.lt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.lt.${cursor.id})`);
+      }
+      const { data, error } = await query;
       if (error) {
+        const cachedEntries = (await deviceStorage.getEntries(validUserId) ?? []).filter((entry) => entry.user_id === validUserId);
         if (cachedEntries.length) return cachedEntries;
         throw new Error(error.message);
       }
       const page = data ?? [];
       serverEntries.push(...page);
       if (page.length < pageSize) break;
+      cursor = page[page.length - 1];
     }
-    const serverIds = new Set(serverEntries.map((entry) => entry.id));
-    // A capture can be saved while the network request is in flight.
-    const latestCache = await deviceStorage.getEntries(validUserId) ?? [];
-    const localEntries = latestCache.filter((entry) => entry.user_id === validUserId && entry.status && !serverIds.has(entry.id));
-    return [...localEntries, ...serverEntries];
+    // setEntries merges local captures under the same lock used by save operations.
+    await deviceStorage.setEntries(validUserId, serverEntries);
+    return (await deviceStorage.getEntries(validUserId) ?? []).filter((entry) => entry.user_id === validUserId);
   }
 
   // Create a new entry
