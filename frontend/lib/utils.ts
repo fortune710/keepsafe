@@ -217,13 +217,17 @@ export const formatDateWithoutYear = (date: Date) => {
   return `${month} ${day}${getOrdinalSuffix(day)}`;
 };
 
+/** The calendar displays civil dates, so do not convert midnight to UTC. */
+export const calendarDateKey = (day: number, monthDate: Date) =>
+  `${monthDate.getFullYear()}-${String(monthDate.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
 export const hasEntries = (day: number, monthDate: Date, entriesData: Record<string, number>) => {
-  const dateKey = new Date(monthDate.getFullYear(), monthDate.getMonth(), day).toISOString().split('T')[0];
+  const dateKey = calendarDateKey(day, monthDate);
   return entriesData[dateKey] > 0;
 };
 
 export const getEntryCount = (day: number, monthDate: Date, entriesData: Record<string, number>) => {
-  const dateKey = new Date(monthDate.getFullYear(), monthDate.getMonth(), day).toISOString().split('T')[0];
+  const dateKey = calendarDateKey(day, monthDate);
   return entriesData[dateKey] || 0;
 };
 

@@ -12,7 +12,7 @@ type EntryInsert = Database['public']['Tables']['entries']['Insert'];
 type EntryUpdate = Database['public']['Tables']['entries']['Update'];
 
 interface UseEntriesResult {
-  entries: (Entry & { status?: string })[];
+  entries: (Entry & { status?: EntryWithProfile['status'] })[];
   isLoading: boolean;
   error: Error | null;
   createEntry: (entryData: EntryInsert) => Promise<{ success: boolean; entry?: Entry; error?: string }>;
@@ -24,6 +24,7 @@ interface UseEntriesResult {
 
 export function useEntries(userId?: string): UseEntriesResult {
   const queryClient = useQueryClient();
+  const cachedEntries = userId ? deviceStorage.peekEntries(userId)?.filter((entry) => entry.user_id === userId) : null;
 
   const {
     data: entries = [],
@@ -37,11 +38,45 @@ export function useEntries(userId?: string): UseEntriesResult {
       return await EntryService.getEntries(userId);
     },
     enabled: !!userId,
+    initialData: cachedEntries?.length ? cachedEntries : undefined,
+    initialDataUpdatedAt: 0,
   });
+
+  // Disk hydration must not replace a newer server result or a local update.
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    void deviceStorage.getEntries(userId).then((stored) => {
+      if (!active || !stored?.length) return;
+      const ownEntries = stored.filter((entry) => entry.user_id === userId);
+      if (!ownEntries.length) return;
+      queryClient.setQueryData(['entries', userId], (current: Entry[] | undefined) => current ?? ownEntries);
+    });
+    return () => { active = false; };
+  }, [userId, queryClient]);
 
   // Listen for background processing status changes
   useEffect(() => {
     if (!userId) return;
+
+    let active = true;
+    let revision = 0;
+    const unsubscribeEntries = deviceStorage.on('entriesChanged', ({ userId: changedUserId }: { userId: string }) => {
+      if (changedUserId !== userId) return;
+      const currentRevision = ++revision;
+      void deviceStorage.getEntries(userId).then((stored) => {
+        if (!active || currentRevision !== revision || !stored) return;
+        const ownEntries = stored.filter((entry) => entry.user_id === userId);
+        queryClient.setQueryData<EntryWithProfile[]>(['entries', userId], (current = []) => {
+          const byId = new Map(current.filter((entry) => !entry.status || entry.status === 'completed').map((entry) => [entry.id, entry]));
+          ownEntries.forEach((entry) => {
+            if (byId.has(entry.id) && (!entry.status || entry.status === 'completed')) return;
+            byId.set(entry.id, entry);
+          });
+          return [...byId.values()];
+        });
+      });
+    });
 
     const unsubscribe = deviceStorage.on('entryStatusChanged', ({
       userId: storageUserId,
@@ -75,7 +110,11 @@ export function useEntries(userId?: string): UseEntriesResult {
       );
     });
 
-    return unsubscribe;
+    return () => {
+      active = false;
+      unsubscribeEntries();
+      unsubscribe();
+    };
   }, [userId, queryClient]);
 
   // Realtime subscription for entries

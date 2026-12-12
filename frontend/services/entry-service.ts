@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { TABLES } from '@/constants/supabase';
 import { Database } from '@/types/database';
 import { deviceStorage } from './device-storage';
+import { entriesUserIdSchema } from '@/lib/validations/entries';
 
 type Entry = Database['public']['Tables']['entries']['Row'];
 type EntryInsert = Database['public']['Tables']['entries']['Insert'];
@@ -18,29 +19,31 @@ export class EntryService {
   static async getEntries(userId: string): Promise<Entry[]> {
     if (!userId) return [];
 
-    // Try to get cached entries first
-    const cachedEntries = await deviceStorage.getEntries(userId);
-    if (cachedEntries && cachedEntries.length > 0) {
-      return cachedEntries;
+    const validUserId = entriesUserIdSchema.parse(userId);
+    const cachedEntries = (await deviceStorage.getEntries(validUserId) ?? []).filter((entry) => entry.user_id === validUserId);
+    const pageSize = 500;
+    const serverEntries: Entry[] = [];
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabase
+        .from(TABLES.ENTRIES)
+        .select('*')
+        .eq('user_id', validUserId)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(offset, offset + pageSize - 1);
+      if (error) {
+        if (cachedEntries.length) return cachedEntries;
+        throw new Error(error.message);
+      }
+      const page = data ?? [];
+      serverEntries.push(...page);
+      if (page.length < pageSize) break;
     }
-
-    const { data, error } = await supabase
-      .from(TABLES.ENTRIES)
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(20);
-
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    // Cache the entries data
-    if (data && data.length > 0) {
-      await deviceStorage.setEntries(userId, data);
-    }
-
-    return data || [];
+    const serverIds = new Set(serverEntries.map((entry) => entry.id));
+    // A capture can be saved while the network request is in flight.
+    const latestCache = await deviceStorage.getEntries(validUserId) ?? [];
+    const localEntries = latestCache.filter((entry) => entry.user_id === validUserId && entry.status && !serverIds.has(entry.id));
+    return [...localEntries, ...serverEntries];
   }
 
   // Create a new entry
