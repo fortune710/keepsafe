@@ -5,7 +5,7 @@ import CaptureScreen from '../index';
 import { useMonthlyDump } from '@/hooks/use-monthly-dump';
 import { useAuthContext } from '@/providers/auth-provider';
 import { useCameraPermissions } from 'expo-camera';
-import { Linking } from 'react-native';
+import { AppState, Linking } from 'react-native';
 
 // Mock dependencies
 jest.mock('@/hooks/use-monthly-dump');
@@ -154,6 +154,24 @@ describe('CaptureScreen - Monthly Dump Banner Visibility', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Open settings' }));
     expect(openSettings).toHaveBeenCalledTimes(1);
     openSettings.mockRestore();
+  });
+
+  it('refreshes camera permission after returning from settings and removes the listener', async () => {
+    const refresh = jest.fn().mockResolvedValue({ granted: true });
+    const remove = jest.fn();
+    let onChange: ((state: string) => void) | undefined;
+    const listener = jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, callback) => {
+      onChange = callback as (state: string) => void;
+      return { remove };
+    });
+    (useCameraPermissions as jest.Mock).mockReturnValue([{ granted: false, canAskAgain: false }, jest.fn(), refresh]);
+    (useMonthlyDump as jest.Mock).mockReturnValue({ month: null, hasDump: false, isEnabled: false });
+    const screen = render(<CaptureScreen />);
+    await act(async () => { onChange?.('background'); onChange?.('active'); });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    screen.unmount();
+    expect(remove).toHaveBeenCalled();
+    listener.mockRestore();
   });
 
   it('shows the recap chip when a dump is ready', () => {

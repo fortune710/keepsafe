@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
+import { AppState, View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCameraPermissions } from 'expo-camera';
 import { StatusBar } from 'expo-status-bar';
@@ -59,7 +59,16 @@ export default function CaptureScreen() {
   );
   const { month, hasDump, isEnabled } = useMonthlyDump();
 
-  const [permission, requestPermission] = useCameraPermissions();
+  const [permission, requestPermission, getPermission] = useCameraPermissions();
+
+  useEffect(() => {
+    if (!getPermission) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      void getPermission().catch((error) => logger.warn('Failed to refresh camera permission', error));
+    });
+    return () => subscription.remove();
+  }, [getPermission]);
 
   // Add camera ready state
   const [isCameraReady, setIsCameraReady] = useState(false);
