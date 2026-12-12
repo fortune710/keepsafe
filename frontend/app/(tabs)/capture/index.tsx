@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCameraPermissions } from 'expo-camera';
 import { StatusBar } from 'expo-status-bar';
@@ -39,6 +39,7 @@ import { MediaDisplay } from '@/components/capture/media-display';
 import { CaptureActions } from '@/components/capture/capture-actions';
 import MonthlyDumpBanner from '@/components/monthly-dumps/monthly-dump-banner';
 import { useMonthlyDump } from '@/hooks/use-monthly-dump';
+import { Image } from 'expo-image';
 
 export default function CaptureScreen() {
   const RECAP_CLOSE_DURATION_MS = 620;
@@ -235,16 +236,19 @@ export default function CaptureScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.permissionContainer}>
-          <Text style={styles.permissionText}>
-            We need camera permission to continue
-          </Text>
+          <Image source={require('@/assets/illustrations/empty-camera.png')} style={styles.permissionIllustration} contentFit="contain" accessibilityElementsHidden importantForAccessibility="no" />
+          <Text style={styles.permissionTitle}>Camera access is off</Text>
+          <Text style={styles.permissionDescription}>Allow camera access to capture photos and videos for your diary.</Text>
           <TouchableOpacity
             style={styles.permissionButton}
-            onPress={requestPermission}
+            onPress={() => {
+              if (!permission.canAskAgain) { void Linking.openSettings(); return; }
+              void requestPermission();
+            }}
             accessibilityRole="button"
-            accessibilityLabel="Grant camera permission"
+            accessibilityLabel={permission.canAskAgain ? 'Allow camera access' : 'Open settings'}
           >
-            <Text style={styles.permissionButtonText}>Continue</Text>
+            <Text style={styles.permissionButtonText}>{permission.canAskAgain ? 'Allow Camera Access' : 'Open Settings'}</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -410,19 +414,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 32,
   },
-  permissionText: {
-    fontSize: 18,
-    color: '#64748B',
+  permissionIllustration: { width: scale(150), height: scale(150), marginBottom: verticalScale(12) },
+  permissionTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: Colors.text,
     textAlign: 'center',
-    marginBottom: 24,
-    lineHeight: 24,
-    fontFamily: 'Figtree-Regular',
+    marginBottom: 8,
   },
+  permissionDescription: { fontSize: 16, color: Colors.textMuted, textAlign: 'center', lineHeight: 22, marginBottom: 24 },
   permissionButton: {
     backgroundColor: Colors.primary,
-    paddingHorizontal: 32,
-    paddingVertical: 16,
-    borderRadius: 12,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 36,
   },
   permissionButtonText: {
     color: 'white',

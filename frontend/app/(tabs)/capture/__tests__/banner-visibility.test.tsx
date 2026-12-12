@@ -5,6 +5,7 @@ import CaptureScreen from '../index';
 import { useMonthlyDump } from '@/hooks/use-monthly-dump';
 import { useAuthContext } from '@/providers/auth-provider';
 import { useCameraPermissions } from 'expo-camera';
+import { Linking } from 'react-native';
 
 // Mock dependencies
 jest.mock('@/hooks/use-monthly-dump');
@@ -132,6 +133,27 @@ describe('CaptureScreen - Monthly Dump Banner Visibility', () => {
     
     // Header should not contain recap text
     expect(queryByText(/Recap/)).toBeNull();
+  });
+
+  it('shows an inline camera permission state and requests access directly', () => {
+    const requestPermission = jest.fn();
+    (useCameraPermissions as jest.Mock).mockReturnValue([{ granted: false, canAskAgain: true }, requestPermission]);
+    (useMonthlyDump as jest.Mock).mockReturnValue({ month: null, hasDump: false, isEnabled: false });
+    const screen = render(<CaptureScreen />);
+    expect(screen.getByText('Camera access is off')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Allow camera access' }));
+    expect(requestPermission).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Not now')).toBeNull();
+  });
+
+  it('opens system settings if camera permission cannot be requested again', () => {
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    (useCameraPermissions as jest.Mock).mockReturnValue([{ granted: false, canAskAgain: false }, jest.fn()]);
+    (useMonthlyDump as jest.Mock).mockReturnValue({ month: null, hasDump: false, isEnabled: false });
+    const screen = render(<CaptureScreen />);
+    fireEvent.press(screen.getByRole('button', { name: 'Open settings' }));
+    expect(openSettings).toHaveBeenCalledTimes(1);
+    openSettings.mockRestore();
   });
 
   it('shows the recap chip when a dump is ready', () => {

@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   KeyboardAvoidingView,
+  Keyboard,
   Platform,
   Pressable,
   Dimensions,
@@ -19,6 +20,7 @@ import { X, Sticker, UserPlus2, Check, Hourglass, ArrowLeftRight } from 'lucide-
 import { DiaryIcon } from '@/components/icons/diary-icon';
 import { useDiaries } from '@/hooks/use-diaries';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { HeaderFade } from '@/components/ui/header-fade';
 import { BackButton } from '@/components/back-button';
 import { useEntryOperations } from '@/hooks/use-entry-operations';
 import { useSaveLock } from '@/providers/save-lock-provider';
@@ -78,6 +80,14 @@ const PHOTO_CARD_HEIGHT = SCREEN_HEIGHT * 0.48;
  */
 export default function DetailsScreen() {
   const timeCapsuleScrollRef = useRef<ScrollView>(null);
+  const detailsScrollRef = useRef<ScrollView>(null);
+  const captionFocused = useRef(false);
+  useEffect(() => {
+    const listener = Keyboard.addListener('keyboardDidShow', () => {
+      if (captionFocused.current) detailsScrollRef.current?.scrollToEnd({ animated: true });
+    });
+    return () => listener.remove();
+  }, []);
   const params = useLocalSearchParams();
   const { captureId, type, uri, duration, facing, timeCapsule, diary_id } = params;
 
@@ -554,6 +564,8 @@ export default function DetailsScreen() {
         style={styles.scrollContent}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        <HeaderFade />
+        <ScrollView ref={detailsScrollRef} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.detailsScrollContent}>
         <View style={styles.photoFrame}>
           <View style={styles.photoInner}>
             {capture?.type === 'photo' && capture.uri ? (
@@ -587,7 +599,12 @@ export default function DetailsScreen() {
             placeholderTextColor="#94A3B8"
             value={caption}
             onChangeText={setCaption}
+            onFocus={() => { captionFocused.current = true; }}
+            onBlur={() => { captionFocused.current = false; }}
             multiline
+            returnKeyType="done"
+            submitBehavior="blurAndSubmit"
+            onSubmitEditing={Keyboard.dismiss}
           />
         </View>
 
@@ -630,6 +647,7 @@ export default function DetailsScreen() {
             <Text style={styles.saveButtonText}>{getSaveButtonText()}</Text>
           </TouchableOpacity>
         </View>
+        </ScrollView>
       </KeyboardAvoidingView>
 
       <BottomSheet
@@ -689,7 +707,6 @@ export default function DetailsScreen() {
       >
         <View style={styles.diarySheetBody}>
           <View style={styles.diarySheetHeader}>
-            <GlassSurface intensity={80} tint="light" style={StyleSheet.absoluteFill} pointerEvents="none" />
             <Text style={styles.sheetTitle}>Choose a diary</Text>
             <TouchableOpacity
               style={styles.sheetCloseButton}
@@ -732,7 +749,6 @@ export default function DetailsScreen() {
       <BottomSheet visible={activeSheet === 'timeCapsule'} onClose={() => setActiveSheet(null)} height="55%" maxHeight="55%">
         <View style={styles.diarySheetBody}>
           <View style={styles.diarySheetHeader}>
-            <GlassSurface intensity={80} tint="light" style={StyleSheet.absoluteFill} pointerEvents="none" />
             <Text style={styles.sheetTitle}>Time Capsule</Text>
             <TouchableOpacity style={styles.sheetCloseButton} onPress={() => setActiveSheet(null)} accessibilityRole="button" accessibilityLabel="Close time capsule settings" hitSlop={12}>
               <X color="#64748B" size={20} />
@@ -805,6 +821,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flex: 1,
   },
+  detailsScrollContent: { flexGrow: 1 },
   photoFrame: {
     backgroundColor: 'white',
     margin: 20,

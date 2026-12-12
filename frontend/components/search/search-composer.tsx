@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { Keyboard, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { ArrowUp } from 'lucide-react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Colors } from '@/lib/constants';
@@ -57,6 +57,9 @@ export function SearchComposer({ value, onChangeText, onSubmit, isLoading }: Sea
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           multiline
+          returnKeyType="done"
+          submitBehavior="blurAndSubmit"
+          onSubmitEditing={Keyboard.dismiss}
           scrollEnabled={contentHeight >= MAX_TEXT_HEIGHT}
           onContentSizeChange={(event) => {
             const nextHeight = Math.max(MIN_TEXT_HEIGHT, Math.min(event.nativeEvent.contentSize.height, MAX_TEXT_HEIGHT));
