@@ -16,6 +16,7 @@ import { EntryWithProfile } from '@/types/entries';
 interface VaultEntryCardProps {
   entry: EntryWithProfile;
   includeRotation?: boolean;
+  rotationKey?: string;
   onRetry?: (entryId: string) => void;
   onMusicPress?: (music: MusicTag) => void;
   onLongPress?: (entry: EntryWithProfile) => void;
@@ -29,6 +30,7 @@ interface VaultEntryCardProps {
 export default function VaultEntryCard({
   entry,
   includeRotation = true,
+  rotationKey,
   onRetry,
   onMusicPress,
   onLongPress,
@@ -39,8 +41,8 @@ export default function VaultEntryCard({
   footer,
 }: VaultEntryCardProps) {
   const numberHash = useMemo(() => {
-    return dateStringToNumber(entry.created_at);
-  }, [entry.created_at]);
+    return dateStringToNumber(rotationKey ?? entry.created_at);
+  }, [entry.created_at, rotationKey]);
 
   const { profile } = useAuthContext();
 
