@@ -52,7 +52,7 @@ const TAB_BAR_STYLE = {
 };
 
 export default function TabsLayout() {
-  const segments = useSegments();
+  const segments: readonly string[] = useSegments();
   const activeIndex = Math.max(0, TAB_NAMES.indexOf(segments[1] ?? 'capture'));
   const [barWidth, setBarWidth] = useState(0);
   const indicatorX = useSharedValue(0);
