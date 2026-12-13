@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
-import { Keyboard } from 'react-native';
+import { Keyboard, StyleSheet } from 'react-native';
 import TextTab from '../text-tab';
 
 jest.mock('@/src/components/tabs', () => {
@@ -52,7 +52,7 @@ test('uses the measured color picker height for every tab without stretching the
   fireEvent(screen.getByTestId('color-height-measurement', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { height: 300 } } });
   const height = screen.getByTestId('editor-tab-content').props.style.height;
   expect(height).toBe(300);
-  expect(screen.getByLabelText('Text').props.style).toMatchObject({ minHeight: 100 });
+  expect(StyleSheet.flatten(screen.getByLabelText('Text').props.style)).toMatchObject({ minHeight: 100, maxHeight: expect.any(Number) });
   for (const tab of ['Text color', 'Background color', 'Font', 'Edit text']) {
     fireEvent.press(screen.getByLabelText(tab));
     expect(screen.getByTestId('editor-tab-content').props.style.height).toBe(height);

@@ -10,12 +10,13 @@ import Skeleton, { SkeletonText } from "@/components/ui/skeleton";
 interface MusicTabProps {
     isLoading: boolean
     musicQuery: string;
+    searchPending?: boolean;
     onMusicQueryChange: (query: string) => void;
     musicTags: MusicTag[];
     onSelectMusic: (music: MusicTag) => void;
 }
 
-export default function MusicTab({ isLoading, musicQuery, onMusicQueryChange, musicTags, onSelectMusic }: MusicTabProps) {
+export default function MusicTab({ isLoading, musicQuery, searchPending = false, onMusicQueryChange, musicTags, onSelectMusic }: MusicTabProps) {
     const player = useAudioPlayer(null, { updateInterval: 100 });
     const status = useAudioPlayerStatus(player);
     const [activeId, setActiveId] = useState<number | null>(null);
@@ -90,9 +91,9 @@ export default function MusicTab({ isLoading, musicQuery, onMusicQueryChange, mu
                 </KeyboardAvoidingView>
             }
             ListEmptyComponent={<View style={styles.emptyList}><EmptyComponent hasQuery={Boolean(musicQuery.trim())} /></View>}
-            data={isLoading ? new Array(10) : musicTags}
+            data={isLoading || searchPending ? new Array(10) : musicTags}
             renderItem={({ item }) => {
-                if (isLoading) return <LoadingComponent />
+                if (isLoading || searchPending) return <LoadingComponent />
 
                 return (
                     <MusicListItem

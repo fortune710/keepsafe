@@ -77,9 +77,8 @@ const styles = StyleSheet.create({
         marginLeft: 7,
         flex: 1,
         minWidth: 0,
-        height: verticalScale(37),
+        minHeight: verticalScale(37),
         justifyContent: "center",
-        transform: [{ translateY: -verticalScale(7) }],
     },
     title: {
         fontSize: scale(12),

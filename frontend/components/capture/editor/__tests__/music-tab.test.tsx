@@ -26,6 +26,16 @@ const songs = [
   { id: 2, title: 'Second', artist: 'Artist', preview: 'https://example.com/second.mp3', cover: '', duration: 30 },
 ];
 
+test('does not show stale no-results text while a new search is debouncing', () => {
+  (useAudioPlayer as jest.Mock).mockReturnValue({ addListener: jest.fn(() => ({ remove: jest.fn() })) });
+  (useAudioPlayerStatus as jest.Mock).mockReturnValue({ playing: false, duration: 0, currentTime: 0 });
+  const props = { isLoading: false, musicQuery: 'new song', onMusicQueryChange: jest.fn(), musicTags: [], onSelectMusic: jest.fn() };
+  const view = render(<MusicTab {...props} searchPending />);
+  expect(view.queryByText('No songs found')).toBeNull();
+  view.rerender(<MusicTab {...props} searchPending={false} />);
+  expect(view.getByText('No songs found')).toBeTruthy();
+});
+
 test('uses one player to switch, pause and resume previews, and stops when selecting a song', () => {
   const player = {
     playing: false,

@@ -8,11 +8,6 @@ export type Rgba = { r: number; g: number; b: number; a: number };
 export const clamp = (n: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, n));
 
-const round = (n: number, places = 0) => {
-  const f = 10 ** places;
-  return Math.round(n * f) / f;
-};
-
 export function hsvaToRgba({ h, s, v, a }: Hsva): Rgba {
   const sat = s / 100;
   const val = v / 100;
@@ -61,7 +56,7 @@ export function parseHex(input: string): Rgba | null {
     r: n(0),
     g: n(2),
     b: n(4),
-    a: hex.length === 8 ? round(n(6) / 255, 2) : 1,
+    a: hex.length === 8 ? n(6) / 255 : 1,
   };
 }
 

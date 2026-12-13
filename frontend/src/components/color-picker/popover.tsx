@@ -50,7 +50,10 @@ const KEYBOARD_SHIFT = { duration: 220, easing: EASE_OUT };
 function useKeyboardHeight(active: boolean) {
   const [height, setHeight] = useState(0);
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      setHeight(0);
+      return;
+    }
     const ios = Platform.OS === "ios";
     const show = Keyboard.addListener(
       ios ? "keyboardWillShow" : "keyboardDidShow",
