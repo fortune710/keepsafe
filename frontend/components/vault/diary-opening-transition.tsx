@@ -18,6 +18,7 @@ import { DiaryCoverStyle } from '@/components/vault/diary-cover-style';
 interface DiaryOpeningTransitionProps {
   color: string;
   diaryStyle?: string;
+  playedRef: React.MutableRefObject<boolean>;
   source: {
     x: number;
     y: number;
@@ -27,8 +28,8 @@ interface DiaryOpeningTransitionProps {
 }
 
 /** Expands the tapped diary cover into the destination screen without a second route animation. */
-export function DiaryOpeningTransition({ color, diaryStyle, source }: DiaryOpeningTransitionProps) {
-  const [visible, setVisible] = useState(Boolean(source));
+export function DiaryOpeningTransition({ color, diaryStyle, source, playedRef }: DiaryOpeningTransitionProps) {
+  const [visible, setVisible] = useState(() => Boolean(source) && !playedRef.current);
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
   const progress = useSharedValue(0);
@@ -41,7 +42,8 @@ export function DiaryOpeningTransition({ color, diaryStyle, source }: DiaryOpeni
   const targetScaleY = source ? screenHeight / source.height : 1;
 
   useLayoutEffect(() => {
-    if (!source) return;
+    if (!source || playedRef.current) return;
+    playedRef.current = true;
 
     if (reduceMotion) {
       setVisible(false);
@@ -55,7 +57,7 @@ export function DiaryOpeningTransition({ color, diaryStyle, source }: DiaryOpeni
         if (finished) runOnJS(setVisible)(false);
       },
     );
-  }, [progress, reduceMotion, source]);
+  }, [playedRef, progress, reduceMotion, source]);
 
   const animatedStyle = useAnimatedStyle(() => {
     const value = progress.value;

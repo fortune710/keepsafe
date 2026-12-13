@@ -114,6 +114,7 @@ export default function DiaryEntriesScreen() {
   const [headerHeight, setHeaderHeight] = useState(verticalScale(110));
 
   const musicPlayerCleanupTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const openingTransitionPlayedRef = useRef(false);
   const flashListRef = useRef<FlashListRef<string>>(null);
 
   const handleMusicPress = (music: MusicTag) => {
@@ -174,17 +175,8 @@ export default function DiaryEntriesScreen() {
   const friendOptions = friends.map((friend) => ({
     id: friend.friend_profile.id,
     label: friend.friend_profile.full_name || friend.friend_profile.username || 'Unknown User',
-    avatar: friend.friend_profile.avatar_url ? (
-      <Image
-        source={{ uri: friend.friend_profile.avatar_url }}
-        style={styles.friendAvatar}
-      />
-    ) : (
-      <Image
-        source={{ uri: getDefaultAvatarUrl(friend.friend_profile.full_name || friend.friend_profile.username || 'Unknown User') }}
-        style={styles.friendAvatar}
-      />
-    ),
+    username: friend.friend_profile.username || '',
+    avatarUrl: friend.friend_profile.avatar_url || getDefaultAvatarUrl(friend.friend_profile.full_name || 'U'),
   }));
 
   const selectedFriend = friendOptions.find((friend) => friend.id === selectedFriendId);
@@ -359,6 +351,7 @@ export default function DiaryEntriesScreen() {
       color={transitionColor || '#F59E0B'}
       diaryStyle={transitionStyle}
       source={transitionSource}
+      playedRef={openingTransitionPlayedRef}
     />
   );
 
@@ -381,6 +374,7 @@ export default function DiaryEntriesScreen() {
         <View style={styles.headerActionsAnchor}>
           <View style={styles.headerActions}>
             <GlassSurface intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+            <View style={styles.glassContrast} pointerEvents="none" />
             <View style={styles.headerActionsSheen} pointerEvents="none" />
             <View style={styles.headerActionsBorder} pointerEvents="none" />
             {showFilter && (
@@ -397,6 +391,7 @@ export default function DiaryEntriesScreen() {
           {isDiaryMenuVisible && currentDiary && (
             <View style={styles.diaryMenu}>
               <GlassSurface intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+              <View style={styles.glassContrast} pointerEvents="none" />
               <View style={styles.menuSheen} pointerEvents="none" />
               <Pressable style={styles.menuItem} accessibilityRole="button" onPress={() => { setIsDiaryMenuVisible(false); setIsEditDiaryVisible(true); }}>
                 <Pencil color="#475569" size={19} /><Text style={styles.menuText}>Edit Diary</Text>
@@ -426,7 +421,6 @@ export default function DiaryEntriesScreen() {
         <TouchableOpacity style={styles.retryButton} onPress={refetch}>
           <Text style={styles.retryButtonText}>Try Again</Text>
         </TouchableOpacity>
-        {openingTransition}
       </View>
     );
   }
@@ -436,7 +430,6 @@ export default function DiaryEntriesScreen() {
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#8B5CF6" />
         <Text style={styles.loadingText}>Loading your entries...</Text>
-        {openingTransition}
       </View>
     );
   }
@@ -627,20 +620,16 @@ const styles = StyleSheet.create({
   },
   headerActionsAnchor: { position: 'relative' },
   headerActions: { flexDirection: 'row', borderRadius: 999, overflow: 'hidden' },
-  headerActionsSheen: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(255, 255, 255, 0.2)' },
+  glassContrast: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(248, 250, 252, 0.9)' },
+  headerActionsSheen: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(71, 85, 105, 0.025)' },
   headerActionsBorder: { ...StyleSheet.absoluteFill, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.35)' },
   headerAction: { paddingHorizontal: scale(16), paddingVertical: verticalScale(10), alignItems: 'center', justifyContent: 'center' },
   menuDismiss: { ...StyleSheet.absoluteFill, zIndex: 2 },
   diaryMenu: { position: 'absolute', right: 0, top: '100%', marginTop: verticalScale(8), minWidth: scale(180), borderRadius: scale(18), overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.35)' },
-  menuSheen: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(255, 255, 255, 0.35)' },
+  menuSheen: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(71, 85, 105, 0.025)' },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: scale(12), paddingHorizontal: scale(16), paddingVertical: verticalScale(10) },
   menuText: { color: '#334155', fontFamily: 'Figtree-SemiBold', fontSize: scale(14) },
   deleteText: { color: '#DC2626' },
-  friendAvatar: {
-    width: scale(24),
-    height: scale(24),
-    borderRadius: scale(12),
-  },
   content: {
     flex: 1,
   },

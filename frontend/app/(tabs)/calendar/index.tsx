@@ -3,7 +3,6 @@ import { View, Text, TouchableOpacity, Image, StyleSheet, ActivityIndicator, Lay
 import { Flame } from 'lucide-react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
-import Animated, { SlideInLeft, SlideOutLeft } from 'react-native-reanimated';
 import { useEntries } from '@/hooks/use-entries';
 import { useXpProgress } from '@/hooks/use-xp-progress';
 import { MILESTONES, milestoneForXp, THRESHOLDS } from '@/lib/xp/progression';
@@ -69,11 +68,7 @@ export default function CalendarScreen() {
 
 
   return (
-    <Animated.View
-      entering={SlideInLeft}
-      exiting={SlideOutLeft}
-      style={styles.container}
-    >
+    <View style={styles.container}>
       <StatusBar style="dark" />
       <SafeAreaView style={styles.container}>
         <View style={styles.body}>
@@ -177,7 +172,7 @@ export default function CalendarScreen() {
             content passing beneath melts away instead of cutting off sharply. */}
         <HeaderFade style={{ top: insets.top + headerHeight }} />
       </SafeAreaView>
-    </Animated.View>
+    </View>
   );
 }
 
