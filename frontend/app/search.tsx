@@ -14,9 +14,10 @@ import {
   Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Sparkles, ChevronLeft, Video as VideoIcon, Mic } from 'lucide-react-native';
+import { ChevronLeft, Video as VideoIcon, Mic } from 'lucide-react-native';
 import { router } from 'expo-router';
-import { useSearch } from '@/hooks/use-search';
+import { useSearch, type SearchMessage as SearchMessageType } from '@/hooks/use-search';
+import { AgentActivity } from '@/src/components/agent-activity';
 import { useUserEntries } from '@/hooks/use-user-entries';
 import { Colors } from '@/lib/constants';
 import { Image } from 'expo-image';
@@ -34,7 +35,7 @@ const SAMPLE_QUERIES = [
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 interface SearchMessageProps {
-  message: { id: string; role: string; content: string };
+  message: SearchMessageType;
 }
 
 interface SearchEntryPreviewProps {
@@ -146,6 +147,16 @@ const SearchMessage: React.FC<SearchMessageProps> = ({ message }) => {
 
   return (
     <View style={styles.searchMessageContainer}>
+      {message.activity ? (
+        <AgentActivity
+          items={message.activity.steps}
+          contentType="step"
+          status={message.activity.working ? 'working' : 'complete'}
+          activeLabel="Searching your memories…"
+          summary="Search steps"
+        />
+      ) : null}
+      {cleanText || entries.length > 0 ? (
       <View
         style={[
           styles.messageBubble,
@@ -210,12 +221,13 @@ const SearchMessage: React.FC<SearchMessageProps> = ({ message }) => {
           </ScrollView>
         )}
       </View>
+      ) : null}
     </View>
   );
 };
 
 export default function SearchScreen() {
-  const { messages, input, setInput, startSearch, isLoading, loadingText, error } = useSearch();
+  const { messages, input, setInput, startSearch, isLoading, error } = useSearch();
   const { entries, isLoading: entriesLoading } = useUserEntries();
 
   const hasMessages = messages.length > 0;
@@ -317,16 +329,6 @@ export default function SearchScreen() {
                 renderItem={renderMessageItem}
                 contentContainerStyle={styles.messagesListContent}
               />
-              {
-                isLoading && (
-                  <View style={styles.loadingContainer}>
-                    <Sparkles color={Colors.primary} size={20} />
-                    <Text style={{ fontSize: styles.messageText.fontSize, color: Colors.text, fontWeight: '400' }}>
-                      {loadingText || 'Preparing your memories...'}
-                    </Text>
-                  </View>
-                )
-              }
             
             </>
           )}
@@ -452,6 +454,7 @@ const styles = StyleSheet.create({
   },
   assistantBubble: {
     alignSelf: 'flex-start',
+    paddingHorizontal: 0,
   },
   userBubble: {
     alignSelf: 'flex-end',
@@ -566,13 +569,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#E5E7EB',
     fontFamily: 'Figtree-Regular',
-  },
-  loadingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginVertical: verticalScale(10),
-    paddingHorizontal: 16,
   },
 });
 
