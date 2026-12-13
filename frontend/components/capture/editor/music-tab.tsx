@@ -1,9 +1,8 @@
 import { MusicTag } from "@/types/capture";
 import { useEffect, useRef, useState } from "react";
-import { Alert, KeyboardAvoidingView, Text, StyleSheet, View, FlatList } from "react-native";
+import { Alert, Image, KeyboardAvoidingView, Text, StyleSheet, View, FlatList } from "react-native";
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { MusicListItem } from "../music/music-list-item";
-import { Music } from "lucide-react-native";
 import { Input } from "@/components/ui/input";
 import { scale, verticalScale } from "react-native-size-matters";
 import Skeleton, { SkeletonText } from "@/components/ui/skeleton";
@@ -11,12 +10,13 @@ import Skeleton, { SkeletonText } from "@/components/ui/skeleton";
 interface MusicTabProps {
     isLoading: boolean
     musicQuery: string;
+    searchPending?: boolean;
     onMusicQueryChange: (query: string) => void;
     musicTags: MusicTag[];
     onSelectMusic: (music: MusicTag) => void;
 }
 
-export default function MusicTab({ isLoading, musicQuery, onMusicQueryChange, musicTags, onSelectMusic }: MusicTabProps) {
+export default function MusicTab({ isLoading, musicQuery, searchPending = false, onMusicQueryChange, musicTags, onSelectMusic }: MusicTabProps) {
     const player = useAudioPlayer(null, { updateInterval: 100 });
     const status = useAudioPlayerStatus(player);
     const [activeId, setActiveId] = useState<number | null>(null);
@@ -90,10 +90,10 @@ export default function MusicTab({ isLoading, musicQuery, onMusicQueryChange, mu
                     />
                 </KeyboardAvoidingView>
             }
-            ListEmptyComponent={<EmptyComponent />}
-            data={isLoading ? new Array(10) : musicTags}
+            ListEmptyComponent={<View style={styles.emptyList}><EmptyComponent hasQuery={Boolean(musicQuery.trim())} /></View>}
+            data={isLoading || searchPending ? new Array(10) : musicTags}
             renderItem={({ item }) => {
-                if (isLoading) return <LoadingComponent />
+                if (isLoading || searchPending) return <LoadingComponent />
 
                 return (
                     <MusicListItem
@@ -112,7 +112,7 @@ export default function MusicTab({ isLoading, musicQuery, onMusicQueryChange, mu
                     />
                 )
             }}
-            ListFooterComponent={<View style={styles.listFooter} />}
+            ListFooterComponent={isLoading || musicTags.length > 0 ? <View style={styles.listFooter} /> : null}
             ListHeaderComponentStyle={styles.listHeader}
             contentContainerStyle={styles.listContentContainer}
             style={styles.flashListStyle}
@@ -121,15 +121,22 @@ export default function MusicTab({ isLoading, musicQuery, onMusicQueryChange, mu
 }
 
 /**
- * Renders the empty-state view shown when no music results are available.
- *
- * @returns The empty-state React element containing a music icon and the prompt "Start searching for music".
+ * Shows a prompt before searching or guidance when a search has no matches.
  */
-function EmptyComponent() {
+function EmptyComponent({ hasQuery }: { hasQuery: boolean }) {
     return (
         <View style={styles.emptyContainer}>
-            <Music color="#64748B" size={40} style={{ marginBottom: 8 }} />
-            <Text style={styles.emptyText}>Start searching for music</Text>
+            <Image
+                source={require("@/assets/illustrations/empty-music.png")}
+                style={styles.emptyIllustration}
+                resizeMode="contain"
+                accessibilityIgnoresInvertColors
+                accessible={false}
+            />
+            <Text style={styles.emptyText}>{hasQuery ? "No songs found" : "Find your music"}</Text>
+            <Text style={styles.emptySubtext}>
+                {hasQuery ? "Try a different song or artist." : "Search for a song or artist to add to your memory."}
+            </Text>
         </View>
     )
 }
@@ -159,17 +166,31 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: "center",
         alignItems: "center",
-        rowGap: verticalScale(8),
-        marginVertical: verticalScale(120),
+        paddingHorizontal: 32,
+        paddingVertical: verticalScale(24),
+    },
+    emptyList: { flex: 1 },
+    emptyIllustration: {
+        width: scale(150),
+        height: scale(150),
+        marginBottom: verticalScale(12),
     },
     emptyText: {
+        fontSize: 20,
+        fontWeight: "600",
+        color: "#1E293B",
+        marginBottom: 8,
+        textAlign: "center",
+    },
+    emptySubtext: {
         fontSize: 16,
-        fontFamily: "Figtree-Regular",
         color: "#64748B",
+        textAlign: "center",
+        lineHeight: 22,
     },
     listHeader: { marginBottom: 10 },
     flashListStyle: { paddingVertical: 10, height: verticalScale(570) },
-    listContentContainer: { paddingVertical: 10, paddingHorizontal: scale(16) },
+    listContentContainer: { flexGrow: 1, paddingVertical: 10, paddingHorizontal: scale(16) },
     loadingMusicItem: {
         display: "flex",
         flexDirection: "row",

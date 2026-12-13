@@ -139,6 +139,7 @@ export default function EditorPopover({
           <MusicTab
             isLoading={isLoading}
             musicQuery={musicTag}
+            searchPending={musicTag.trim() !== musicQuery.trim()}
             onMusicQueryChange={setMusicTag}
             musicTags={musicTags ?? []}
             onSelectMusic={confirmMusicSelection}

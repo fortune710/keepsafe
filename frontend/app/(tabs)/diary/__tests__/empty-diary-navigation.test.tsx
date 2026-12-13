@@ -5,9 +5,10 @@ import DiaryEntriesScreen from '../entries';
 const mockPush = jest.fn();
 const mockToast = jest.fn();
 let mockParams: Record<string, unknown> = {};
+let mockIsLoading = false;
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn() }), useLocalSearchParams: () => mockParams }));
 jest.mock('@/providers/auth-provider', () => ({ useAuthContext: () => ({ user: { id: 'user-1' }, profile: { id: 'user-1' } }) }));
-jest.mock('@/hooks/use-user-entries', () => ({ useUserEntries: () => ({ entries: [], entriesByDate: {}, isLoading: false, unseenEntryIds: new Set() }) }));
+jest.mock('@/hooks/use-user-entries', () => ({ useUserEntries: () => ({ entries: [], entriesByDate: {}, isLoading: mockIsLoading, unseenEntryIds: new Set() }) }));
 jest.mock('@/hooks/use-diaries', () => ({ useDiaries: () => ({ diaries: [], updateDiary: jest.fn(), isUpdating: false }) }));
 jest.mock('@/hooks/use-popup-params', () => ({ usePopupParams: () => ({ isPopupVisible: false }) }));
 jest.mock('@/hooks/use-responsive', () => ({ useResponsive: () => ({}) }));
@@ -24,7 +25,7 @@ jest.mock('@/components/capture/music/audio-preview-popover', () => () => null);
 jest.mock('@/components/new-entries-indicator', () => () => null);
 jest.mock('@/components/vault/friend-filter-popover', () => () => null);
 jest.mock('@/components/vault/empty-friend-vault', () => () => null);
-jest.mock('@/components/vault/diary-opening-transition', () => ({ DiaryOpeningTransition: () => null }));
+jest.mock('@/components/vault/diary-opening-transition', () => ({ DiaryOpeningTransition: () => { const { Text } = require('react-native'); return <Text>Diary opening transition</Text>; } }));
 jest.mock('@/components/vault/edit-diary-sheet', () => ({ EditDiarySheet: () => null }));
 jest.mock('@/services/device-storage', () => ({ deviceStorage: {} }));
 jest.mock('@/constants/posthog', () => ({ posthog: { capture: jest.fn() } }));
@@ -32,7 +33,15 @@ jest.mock('expo-sharing', () => ({}));
 jest.mock('expo-file-system/legacy', () => ({}));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 
-beforeEach(() => { mockPush.mockClear(); mockToast.mockClear(); mockParams = { diaryId: 'diary-123', title: 'Summer' }; });
+beforeEach(() => { mockPush.mockClear(); mockToast.mockClear(); mockIsLoading = false; mockParams = { diaryId: 'diary-123', title: 'Summer' }; });
+test('starts the diary opening transition only after entries finish loading', () => {
+  mockIsLoading = true;
+  const screen = render(<DiaryEntriesScreen />);
+  expect(screen.queryByText('Diary opening transition')).toBeNull();
+  mockIsLoading = false;
+  screen.rerender(<DiaryEntriesScreen />);
+  expect(screen.getAllByText('Diary opening transition')).toHaveLength(1);
+});
 test.each(['diary-123', ['diary-123']])('start capturing passes diary ID %p to capture', (diaryId) => {
   mockParams.diaryId = diaryId;
   const screen = render(<DiaryEntriesScreen />);

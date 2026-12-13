@@ -7,7 +7,8 @@ import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { QueryProvider } from '@/providers/query-provider';
 import { AuthProvider } from '@/providers/auth-provider';
-import { ToastProvider } from '@/providers/toast-provider';
+import { ToastProvider, ToastViewport } from '@/providers/toast-provider';
+import '../global.css';
 import { SaveLockProvider } from '@/providers/save-lock-provider';
 import { ErrorBoundary } from '@/components/error-boundary';
 
@@ -131,6 +132,7 @@ export default function RootLayout() {
                         <Stack.Screen name="+not-found" />
                       </Stack>
                       <StatusBar style="dark" />
+                      <ToastViewport />
                     </GestureHandlerRootView>
                   </CaptureProvider>
                 </SaveLockProvider>

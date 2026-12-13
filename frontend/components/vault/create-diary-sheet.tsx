@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Clock3 } from 'lucide-react-native';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
@@ -53,7 +53,8 @@ export function CreateDiarySheet({
   };
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} maxHeight="68%">
+    <BottomSheet visible={visible} onClose={onClose} maxHeight="68%" title={step === 'choice' ? 'New Item' : 'New Diary'}>
+      <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">
       <Animated.View style={styles.content} layout={LinearTransition.duration(220).reduceMotion(ReduceMotion.System)}>
         {step === 'choice' ? (
           <Animated.View key="choice" entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)}>
@@ -104,13 +105,15 @@ export function CreateDiarySheet({
           </Animated.View>
         )}
       </Animated.View>
+      </ScrollView>
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: scale(20), paddingBottom: verticalScale(44) },
-  option: { alignItems: 'center', flexDirection: 'row', paddingVertical: 10, marginBottom: 2 },
+  scroll: { flexShrink: 1 },
+  content: { paddingHorizontal: scale(18), paddingBottom: verticalScale(36) },
+  option: { alignItems: 'center', flexDirection: 'row', paddingVertical: 8, marginBottom: 2 },
   optionIcon: { alignItems: 'center', backgroundColor: '#64748B15', borderRadius: 22, height: 44, justifyContent: 'center', marginRight: 16, width: 44 },
   optionCopy: { flex: 1 },
   optionTitle: { color: '#1E293B', fontFamily: 'Figtree-SemiBold', fontSize: 16, marginBottom: 2 },

@@ -70,10 +70,15 @@ const styles = StyleSheet.create({
         display: "flex",
         flexDirection: "row",
         alignItems: "center",
+        flex: 1,
+        minWidth: 0,
     },
     textContainer: {
         marginLeft: 7,
-        width: '75%'
+        flex: 1,
+        minWidth: 0,
+        minHeight: verticalScale(37),
+        justifyContent: "center",
     },
     title: {
         fontSize: scale(12),

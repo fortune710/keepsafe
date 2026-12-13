@@ -1,13 +1,6 @@
-import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
-import ToastMessage from '@/components/toast-message';
-
-interface Toast {
-  id: string;
-  message: string;
-  type: 'success' | 'error';
-  duration?: number;
-  title?: string;
-}
+import React, { createContext, useContext, type ReactNode } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Toaster, toast } from '@/src/components/toast';
 
 interface ToastContextType {
   showToast: (message: string, type: 'success' | 'error', duration?: number, title?: string) => void;
@@ -16,49 +9,30 @@ interface ToastContextType {
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
-interface ToastProviderProps {
-  children: ReactNode;
+const toastContext: ToastContextType = {
+  showToast(message, type, duration = 3000, title) {
+    toast(title || (type === 'success' ? 'Success' : 'Something went wrong'), {
+      description: message,
+      status: type,
+      duration,
+    });
+  },
+  hideToast(id) {
+    toast.dismiss(id);
+  },
+};
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  return <ToastContext.Provider value={toastContext}>{children}</ToastContext.Provider>;
 }
 
-export function ToastProvider({ children }: ToastProviderProps) {
-  const [toasts, setToasts] = useState<Toast[]>([]);
-
-  const showToast = useCallback((message: string, type: 'success' | 'error', duration = 3000, title?: string) => {
-    const id = Math.random().toString(36).substr(2, 9);
-    const newToast: Toast = { id, message, type, duration, title };
-    
-    setToasts(prev => [...prev, newToast]);
-
-    // Auto-hide toast after duration
-    setTimeout(() => {
-      hideToast(id);
-    }, duration);
-  }, []);
-
-  const hideToast = useCallback((id: string) => {
-    setToasts(prev => prev.filter(toast => toast.id !== id));
-  }, []);
-
-  return (
-    <ToastContext.Provider value={{ showToast, hideToast }}>
-      {children}
-      {toasts.map((toast) => (
-        <ToastMessage
-          key={toast.id}
-          message={toast.message}
-          type={toast.type}
-          title={toast.title}
-          visible={true}
-        />
-      ))}
-    </ToastContext.Provider>
-  );
+export function ToastViewport() {
+  const insets = useSafeAreaInsets();
+  return <Toaster position="top" topInset={insets.top} />;
 }
 
 export function useToastContext() {
   const context = useContext(ToastContext);
-  if (context === undefined) {
-    throw new Error('useToastContext must be used within a ToastProvider');
-  }
+  if (!context) throw new Error('useToastContext must be used within a ToastProvider');
   return context;
 }
