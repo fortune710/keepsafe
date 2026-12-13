@@ -13,7 +13,8 @@ interface MusicPreviewControlProps {
 
 export function MusicPreviewControl({ isPlaying, progress, onPress }: MusicPreviewControlProps) {
   const radius = scale(15);
-  const size = radius * 2 + 3;
+  const strokeWidth = 3;
+  const size = radius * 2 + strokeWidth + 4;
   const center = size / 2;
   const circle = React.useMemo(() => {
     const path = Skia.Path.Make();
@@ -33,8 +34,8 @@ export function MusicPreviewControl({ isPlaying, progress, onPress }: MusicPrevi
     >
       <Canvas style={{ width: size, height: size }}>
         <Group origin={{ x: center, y: center }} transform={[{ rotate: -Math.PI / 2 }]}>
-          <Path path={circle} style="stroke" color={Colors.mutedSurface} strokeWidth={3} strokeCap="round" />
-          <Path path={circle} style="stroke" color={Colors.primary} strokeWidth={3} strokeCap="round" end={progress} />
+          <Path path={circle} style="stroke" color={Colors.mutedSurface} strokeWidth={strokeWidth} strokeCap="round" />
+          <Path path={circle} style="stroke" color={Colors.primary} strokeWidth={strokeWidth} strokeCap="round" end={progress} />
         </Group>
       </Canvas>
       <View pointerEvents="none" style={styles.button}>

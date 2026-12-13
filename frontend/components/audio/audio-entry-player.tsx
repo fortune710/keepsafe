@@ -45,7 +45,7 @@ export default function AudioEntryPlayer({ isPlaying, onTogglePlayback, duration
                 <Play color="#8B5CF6" size={24} fill="#8B5CF6" />
                 )}
             </TouchableOpacity>
-            <AudioWaveVisualier isRecording={isPlaying} meteringLevel={meteringLevel}/>
+            <AudioWaveVisualier isRecording={isPlaying} meteringLevel={meteringLevel} style={styles.waveform} maxBarHeight={72} />
             <Text style={styles.durationText}>
                 {formatAudioDuration(displaySeconds)}
             </Text>
@@ -68,12 +68,16 @@ const styles = StyleSheet.create({
         backgroundColor: 'white',
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 20,
+        marginBottom: 12,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
         shadowRadius: 4,
         elevation: 3,
+    },
+    waveform: {
+        height: 72,
+        marginBottom: 8,
     },
     durationText: {
         fontSize: 14,

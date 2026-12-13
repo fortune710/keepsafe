@@ -151,7 +151,7 @@ const AudioPreview: React.FC<AudioPreviewProps> = ({ audioSource, canvasRadius =
         </Group>
       </Canvas>
 
-      <TouchableOpacity style={styles.button} onPress={togglePlayPause} activeOpacity={0.8}>
+      <TouchableOpacity style={styles.button} onPress={togglePlayPause} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={isPlaying ? 'Pause music preview' : 'Play music preview'}>
         {
             isPlaying ? 
             <Pause size={scale(canvasRadius + 3)} color={Colors.primary} /> : 

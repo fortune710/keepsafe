@@ -67,7 +67,7 @@ export const MediaDisplay = ({
         selectedMode === 'microphone' && styles.borderContainer,
       ]}
     >
-      <View style={styles.mediaContainerInner}>
+      <View style={[styles.mediaContainerInner, selectedMode === 'microphone' && styles.audioContainerInner]}>
         {selectedMode === 'camera' ? (
           <>
             <CameraView
@@ -189,6 +189,11 @@ const styles = StyleSheet.create({
   borderContainer: {
     borderWidth: 1,
     borderColor: Colors.border,
+    backgroundColor: '#F8FAFC',
+  },
+  audioContainerInner: {
+    borderBottomLeftRadius: 31,
+    borderBottomRightRadius: 31,
   },
   persistentCamera: {
     flex: 1,
