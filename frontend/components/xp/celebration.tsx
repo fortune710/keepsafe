@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -39,6 +39,7 @@ export function XpCelebration({ userId, name, previousName, level, previousLevel
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const [settled, setSettled] = useState(false);
   const [landed, setLanded] = useState(false);
+  const hapticPlayed = useRef(false);
   const [description] = useState(() => pickMilestoneCopy(level));
   const progress = useSharedValue(0);
   const floatPhase = useSharedValue(0);
@@ -71,6 +72,12 @@ export function XpCelebration({ userId, name, previousName, level, previousLevel
   }, []);
 
   useEffect(() => {
+    if (!motionReady || !reduceMotion || !focused || !foreground || hapticPlayed.current) return;
+    hapticPlayed.current = true;
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+  }, [motionReady, reduceMotion, focused, foreground]);
+
+  useEffect(() => {
     if (!motionReady) return;
     if (reduceMotion || settled) {
       progress.value = REVEAL_DURATION;
@@ -79,7 +86,10 @@ export function XpCelebration({ userId, name, previousName, level, previousLevel
     const finish = () => setSettled(true);
     const land = () => {
       setLanded(true);
-      if (AppState.currentState === 'active') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      if (AppState.currentState === 'active' && !hapticPlayed.current) {
+        hapticPlayed.current = true;
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      }
     };
     progress.value = withSequence(
       withTiming(COVER_LANDS, { duration: COVER_LANDS, easing: Easing.linear }, finished => {
