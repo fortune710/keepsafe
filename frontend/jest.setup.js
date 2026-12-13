@@ -33,6 +33,7 @@ jest.mock('react-native-worklets', () => require('react-native-worklets/lib/modu
 
 // Reanimated mock
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
+jest.mock('uniwind', () => ({ useResolveClassNames: () => ({ color: '#64748B', backgroundColor: '#FFFFFF' }) }));
 
 // Expo Blur mock
 jest.mock('expo-blur', () => {
