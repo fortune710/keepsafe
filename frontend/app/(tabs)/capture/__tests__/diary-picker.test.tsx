@@ -23,7 +23,12 @@ jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }))
 jest.mock('expo-blur', () => ({ BlurView: () => null }));
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: any) => children }));
-jest.mock('@/components/ui/bottom-sheet', () => ({ BottomSheet: ({ visible, children }: any) => visible ? children : null }));
+jest.mock('@/components/ui/bottom-sheet', () => ({ BottomSheet: ({ visible, children, title, onClose }: any) => {
+  if (!visible) return null;
+  const { Pressable, Text } = require('react-native');
+  return <>{title ? <Pressable accessibilityRole="button" accessibilityLabel="Close time capsule settings" onPress={onClose}><Text>{title}</Text></Pressable> : null}{children}</>;
+} }));
+jest.mock('@/src/hooks/use-reduced-motion', () => ({ useReducedMotionPreference: () => true }));
 jest.mock('@/components/back-button', () => ({ BackButton: () => null }));
 jest.mock('@/components/capture/media-canvas', () => () => null);
 jest.mock('@/components/capture/editor-popover', () => () => null);
@@ -75,12 +80,49 @@ test('switching away preserves capsule settings for a later switch back', () => 
   fireEvent.press(screen.getByLabelText('Configure time capsule'));
   fireEvent.press(screen.getByText('When a condition is met'));
   expect(screen.getByText('Choose a condition')).toBeTruthy();
-  fireEvent.press(screen.getByLabelText('Close time capsule settings'));
+  fireEvent.press(screen.getByLabelText('Save time capsule details'));
   fireEvent.press(screen.getByLabelText('Switch to diary'));
   expect(screen.getByLabelText('Change diary, Summer')).toBeTruthy();
   fireEvent.press(screen.getByLabelText('Switch to time capsule'));
   fireEvent.press(screen.getByLabelText('Configure time capsule'));
   expect(screen.getByText('Choose a condition')).toBeTruthy();
+});
+
+test('unsaved capsule changes are discarded when the sheet is closed', () => {
+  const screen = render(<DetailsScreen />);
+  fireEvent.press(screen.getByLabelText('Switch to time capsule'));
+  fireEvent.press(screen.getByLabelText('Configure time capsule'));
+  expect(screen.getByLabelText('Save time capsule details').props.accessibilityState.disabled).toBe(true);
+  fireEvent.press(screen.getByText('When a condition is met'));
+  fireEvent.press(screen.getByLabelText('Close time capsule settings'));
+  fireEvent.press(screen.getByLabelText('Configure time capsule'));
+  expect(screen.getByText('Choose the details')).toBeTruthy();
+  expect(screen.getByLabelText('Save time capsule details').props.accessibilityState.disabled).toBe(true);
+});
+
+test('empty custom conditions cannot be saved', () => {
+  const screen = render(<DetailsScreen />);
+  fireEvent.press(screen.getByLabelText('Switch to time capsule'));
+  fireEvent.press(screen.getByLabelText('Configure time capsule'));
+  fireEvent.press(screen.getByText('When a condition is met'));
+  fireEvent.press(screen.getByText('Custom'));
+  expect(screen.getByLabelText('Save time capsule details').props.accessibilityState.disabled).toBe(true);
+  fireEvent.changeText(screen.getByPlaceholderText('Describe the condition...'), 'A special day');
+  expect(screen.getByLabelText('Save time capsule details').props.accessibilityState.disabled).toBe(false);
+});
+
+test('closing after editing preserves the previously saved configuration', () => {
+  const screen = render(<DetailsScreen />);
+  fireEvent.press(screen.getByLabelText('Switch to time capsule'));
+  fireEvent.press(screen.getByLabelText('Configure time capsule'));
+  fireEvent.press(screen.getByText('On a date'));
+  fireEvent.press(screen.getByLabelText('Save time capsule details'));
+  fireEvent.press(screen.getByLabelText('Configure time capsule'));
+  fireEvent.press(screen.getByText('When a condition is met'));
+  fireEvent.press(screen.getByLabelText('Close time capsule settings'));
+  fireEvent.press(screen.getByLabelText('Configure time capsule'));
+  expect(screen.getByText('Choose a date')).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'On a date' }).props.accessibilityState.selected).toBe(true);
 });
 
 test('the time capsule sheet shows the date stepper', () => {

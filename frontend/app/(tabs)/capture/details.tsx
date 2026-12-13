@@ -29,7 +29,7 @@ import { useAuthContext } from '@/providers/auth-provider';
 import { useFriends } from '@/hooks/use-friends';
 import { useUserEntries } from '@/hooks/use-user-entries';
 import { useTimeCapsules } from '@/hooks/use-time-capsules';
-import TimeCapsuleConfig, { TimeCapsuleDraft, tomorrowIso } from '@/components/capture/time-capsule-config';
+import TimeCapsuleConfig, { TimeCapsuleDraft, isValidTimeCapsuleDraft, tomorrowIso } from '@/components/capture/time-capsule-config';
 import { usePrivacySettings } from '@/hooks/use-privacy-settings';
 import { PrivacySettings } from '@/types/privacy';
 import { MediaCapture } from '@/types/media';
@@ -167,6 +167,7 @@ export default function DetailsScreen() {
     timeCapsule === 'true' ? { revealType: 'date', unlockAt: tomorrowIso() } : null,
   );
   const [hasChosenCapsuleType, setHasChosenCapsuleType] = useState(false);
+  const [editingCapsuleDraft, setEditingCapsuleDraft] = useState<TimeCapsuleDraft | null>(null);
   const savedCapsuleDraft = useRef<TimeCapsuleDraft | null>(null);
   const [caption, setCaption] = useState<string>('');
   const [editorActiveTab, setEditorActiveTab] = useState<
@@ -353,6 +354,10 @@ export default function DetailsScreen() {
   };
 
   const handleSave = async () => {
+    if (timeCapsuleDraft && (!hasChosenCapsuleType || !isValidTimeCapsuleDraft(timeCapsuleDraft))) {
+      toast('Save valid time capsule details first.', 'error');
+      return;
+    }
     if (!capture || !user || !hasSelectedSharing()) {
       if (!hasSelectedSharing()) {
         toast('Please select who to share this entry with', 'error');
@@ -611,7 +616,10 @@ export default function DetailsScreen() {
 
         <View style={styles.form}>
           <Animated.View layout={LinearTransition.duration(200).reduceMotion(ReduceMotion.System)} style={[styles.badge, styles.badgeSpacing]}>
-            <Pressable style={styles.badgeMain} accessibilityRole="button" accessibilityLabel={timeCapsuleDraft ? 'Configure time capsule' : `Change diary${selectedDiary ? `, ${selectedDiary.name}` : ''}`} onPress={() => setActiveSheet(timeCapsuleDraft ? 'timeCapsule' : 'diaries')}>
+            <Pressable style={styles.badgeMain} accessibilityRole="button" accessibilityLabel={timeCapsuleDraft ? 'Configure time capsule' : `Change diary${selectedDiary ? `, ${selectedDiary.name}` : ''}`} onPress={() => {
+              if (timeCapsuleDraft) setEditingCapsuleDraft(hasChosenCapsuleType ? { ...timeCapsuleDraft } : null);
+              setActiveSheet(timeCapsuleDraft ? 'timeCapsule' : 'diaries');
+            }}>
               <View style={styles.badgeIconFrame}>
                 {timeCapsuleDraft ? (
                   <Animated.View key="capsule-icon" entering={FadeIn.duration(150).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(150).reduceMotion(ReduceMotion.System)} style={styles.badgeIcon}>
@@ -639,11 +647,11 @@ export default function DetailsScreen() {
           <TouchableOpacity
             style={[
               styles.saveButton,
-              (isLoading || isSaveLocked || !hasSelectedSharing()) &&
+              (isLoading || isSaveLocked || !hasSelectedSharing() || (!!timeCapsuleDraft && (!hasChosenCapsuleType || !isValidTimeCapsuleDraft(timeCapsuleDraft)))) &&
                 styles.saveButtonDisabled,
             ]}
             onPress={handleSave}
-            disabled={isLoading || isSaveLocked || !hasSelectedSharing()}
+            disabled={isLoading || isSaveLocked || !hasSelectedSharing() || (!!timeCapsuleDraft && (!hasChosenCapsuleType || !isValidTimeCapsuleDraft(timeCapsuleDraft)))}
           >
             <Text style={styles.saveButtonText}>{getSaveButtonText()}</Text>
           </TouchableOpacity>
@@ -747,17 +755,24 @@ export default function DetailsScreen() {
         </View>
       </BottomSheet>
 
-      <BottomSheet visible={activeSheet === 'timeCapsule'} onClose={() => setActiveSheet(null)} height="55%" maxHeight="55%">
+      <BottomSheet visible={activeSheet === 'timeCapsule'} onClose={() => setActiveSheet(null)} title="Time Capsule" accessibilityLabel="Time Capsule settings" height="70%" maxHeight="70%">
         <View style={styles.diarySheetBody}>
-          <View style={styles.diarySheetHeader}>
-            <Text style={styles.sheetTitle}>Time Capsule</Text>
-            <TouchableOpacity style={styles.sheetCloseButton} onPress={() => setActiveSheet(null)} accessibilityRole="button" accessibilityLabel="Close time capsule settings" hitSlop={12}>
-              <X color="#64748B" size={20} />
-            </TouchableOpacity>
-          </View>
             <ScrollView ref={timeCapsuleScrollRef} style={styles.diaryListWrapper} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets>
-              <TimeCapsuleConfig value={timeCapsuleDraft} onChange={setTimeCapsuleDraft} startUnselected={!hasChosenCapsuleType} onSelectRevealType={() => setHasChosenCapsuleType(true)} onCustomInputLayout={() => requestAnimationFrame(() => timeCapsuleScrollRef.current?.scrollToEnd({ animated: true }))} />
+              <TimeCapsuleConfig value={editingCapsuleDraft} onChange={setEditingCapsuleDraft} onCustomInputLayout={() => requestAnimationFrame(() => timeCapsuleScrollRef.current?.scrollToEnd({ animated: true }))} />
             </ScrollView>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Save time capsule details"
+              accessibilityState={{ disabled: !isValidTimeCapsuleDraft(editingCapsuleDraft) }}
+              disabled={!isValidTimeCapsuleDraft(editingCapsuleDraft)}
+              style={[styles.saveButton, !isValidTimeCapsuleDraft(editingCapsuleDraft) && styles.saveButtonDisabled]}
+              onPress={() => {
+                if (!isValidTimeCapsuleDraft(editingCapsuleDraft) || !editingCapsuleDraft) return;
+                setTimeCapsuleDraft(editingCapsuleDraft.revealType === 'condition' ? { ...editingCapsuleDraft, conditionLabel: editingCapsuleDraft.conditionLabel.trim() } : editingCapsuleDraft);
+                setHasChosenCapsuleType(true);
+                setActiveSheet(null);
+              }}
+            ><Text style={styles.saveButtonText}>Save</Text></TouchableOpacity>
         </View>
       </BottomSheet>
 

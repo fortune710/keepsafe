@@ -1,4 +1,3 @@
-import { ReplayScreenShield } from '@/components/replay-screen-shield';
 import React, { RefObject, useState } from "react";
 import { View, Text, StyleSheet, Pressable, TouchableOpacity, Dimensions } from "react-native";
 import { Image } from "expo-image";
@@ -15,7 +14,6 @@ import { LocationCanvasItem } from "./canvas/location-canvas-item";
 import { X } from "lucide-react-native";
 import { Colors } from "@/lib/constants";
 import AudioPreviewPopover from "./music/audio-preview-popover";
-import { Portal } from 'react-native-portalize';
 
 // Matches the photo card height on the capture details screen so the
 // captured photo isn't cropped shorter than the frame that wraps it.
@@ -38,7 +36,6 @@ export default function MediaCanvas({ type, removeElement, uri, ref, items, tran
 
   const closeMusicPopover = () => {
     setShowMusicPopover(false);
-    setSelectedMusic(null);
   };
 
   if (!uri) return null;
@@ -77,14 +74,13 @@ export default function MediaCanvas({ type, removeElement, uri, ref, items, tran
         </View>
       </ViewShot>
 
-      {showMusicPopover && selectedMusic && (
-        <Portal><ReplayScreenShield allow={false} overlay onDismiss={closeMusicPopover}>
+      {selectedMusic && (
           <AudioPreviewPopover
             music={selectedMusic}
             onClose={closeMusicPopover}
+            onDismiss={() => setSelectedMusic(null)}
             isVisible={showMusicPopover}
           />
-        </ReplayScreenShield></Portal>
       )}
     </View>
   );

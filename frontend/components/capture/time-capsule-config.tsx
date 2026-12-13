@@ -4,7 +4,11 @@ import { scale, verticalScale } from 'react-native-size-matters';
 import { FutureDatePicker } from '@/components/capture/future-date-picker';
 import { Colors } from '@/lib/constants';
 import { TimeCapsuleDraft } from '@/types/time-capsule';
-import { CalendarDays, Sparkles, Check } from 'lucide-react-native';
+import { HugeiconsIcon } from '@hugeicons/react-native';
+import Calendar01Icon from '@hugeicons/core-free-icons/Calendar01Icon';
+import HelpCircleIcon from '@hugeicons/core-free-icons/HelpCircleIcon';
+import { CheckGlyph } from '@/src/primitives/agent-icons';
+import { Card } from '@/src/components/card';
 
 export type { TimeCapsuleDraft };
 
@@ -30,6 +34,19 @@ export function tomorrowIso(): string {
   const d = new Date();
   d.setDate(d.getDate() + 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Validates the details before committing them to a time capsule. */
+export function isValidTimeCapsuleDraft(value: TimeCapsuleDraft | null): boolean {
+  if (!value) return false;
+  if (value.revealType === 'condition') return value.conditionLabel.trim().length > 0;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.unlockAt);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day && value.unlockAt >= tomorrowIso();
 }
 
 export default function TimeCapsuleConfig({ value, onChange, onCustomInputLayout, startUnselected = false, onSelectRevealType }: TimeCapsuleConfigProps) {
@@ -58,16 +75,18 @@ export default function TimeCapsuleConfig({ value, onChange, onCustomInputLayout
         <View style={styles.stepContent}>
           <Text style={styles.question}>When should this memory be revealed?</Text>
           {(['date', 'condition'] as const).map((option) => (
-            <TouchableOpacity key={option} style={[styles.radioRow, selectedStep === option && styles.radioRowSelected]} accessibilityRole="radio" accessibilityState={{ selected: selectedStep === option }} onPress={() => handleRevealTypeChange(option)}>
+            <Card key={option} size="compact" selected={selectedStep === option} style={[styles.radioRow, selectedStep === option && styles.radioRowSelected]} accessibilityRole="radio" accessibilityLabel={option === 'date' ? 'On a date' : 'When a condition is met'} onPress={() => handleRevealTypeChange(option)}>
+              <View style={styles.choiceRow}>
               <View style={[styles.choiceIcon, selectedStep === option && styles.choiceIconSelected]}>
-                {option === 'date' ? <CalendarDays color="#7C3AED" size={19} /> : <Sparkles color="#7C3AED" size={19} />}
+                <HugeiconsIcon icon={option === 'date' ? Calendar01Icon : HelpCircleIcon} color="#7C3AED" size={19} />
               </View>
               <View style={styles.choiceCopy}>
                 <Text style={styles.radioText}>{option === 'date' ? 'On a date' : 'When a condition is met'}</Text>
                 <Text style={styles.choiceDescription}>{option === 'date' ? 'Choose a day in the future' : 'Choose a moment that matters'}</Text>
               </View>
-              <View style={[styles.radio, selectedStep === option && styles.radioSelected]}>{selectedStep === option && <Check size={13} color="white" strokeWidth={3} />}</View>
-            </TouchableOpacity>
+              <View style={[styles.radio, selectedStep === option && styles.radioSelected]}>{selectedStep === option && <CheckGlyph size={13} color="white" strokeWidth={3} />}</View>
+              </View>
+            </Card>
           ))}
         </View>
       </View>
@@ -141,7 +160,8 @@ const styles = StyleSheet.create({
   stepLine: { flex: 1, width: 1, backgroundColor: '#DDD6FE', marginVertical: verticalScale(4) },
   stepContent: { flex: 1, paddingBottom: verticalScale(14) },
   question: { color: Colors.text, fontFamily: 'Figtree-SemiBold', fontSize: scale(15), marginBottom: verticalScale(8) },
-  radioRow: { flexDirection: 'row', alignItems: 'center', padding: scale(10), gap: scale(10), borderRadius: scale(14), borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FAFAFC', marginBottom: verticalScale(7) },
+  radioRow: { padding: scale(10), borderRadius: scale(14), borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FAFAFC', marginBottom: verticalScale(7) },
+  choiceRow: { flexDirection: 'row', alignItems: 'center', gap: scale(10) },
   radioRowSelected: { borderColor: '#A78BFA', backgroundColor: '#F5F1FF' },
   choiceIcon: { width: scale(36), height: scale(36), borderRadius: scale(11), backgroundColor: '#EDE9FE', alignItems: 'center', justifyContent: 'center' },
   choiceIconSelected: { backgroundColor: '#E4D9FF' },
