@@ -143,7 +143,7 @@ export default function CalendarScreen() {
           <View style={styles.header}>
             <View style={styles.dateStack}>
               <Text style={styles.weekday}>{todayWeekday}</Text>
-              <Text style={styles.title}>{todayDate}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.title}>{todayDate}</Text>
             </View>
 
             {/* TODO: gate behind `currentStreak > 0` once the design is approved -
@@ -164,7 +164,7 @@ export default function CalendarScreen() {
           </View>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="View journey progress" style={styles.progressCard} onPress={() => router.push('/calendar/progress')}>
             <View><Text style={styles.progressLabel}>YOUR JOURNEY</Text><Text style={styles.progressTitle}>{snapshot ? names[level] : xp.isPending ? "Loading…" : "Progress unavailable"}</Text></View>
-            <View style={{ alignItems: 'flex-end' }}><Text style={styles.progressCount}>{snapshot ? `${snapshot.total_xp} XP` : ""}</Text><Text style={styles.progressDetail}>{!snapshot ? '' : level === 9 ? 'Journey complete' : `${thresholds[level + 1] - snapshot.total_xp} XP to ${names[level + 1]}`}</Text>{Object.keys(xp.data?.pending ?? {}).length > 0 && <Text style={styles.progressDetail}>Estimated XP pending sync</Text>}</View>
+            <View style={{ alignItems: 'flex-end' }}><Text style={styles.progressCount}>{snapshot ? `${snapshot.total_xp} XP` : ""}</Text><Text style={styles.progressDetail}>{!snapshot ? '' : level === 9 ? 'Journey complete' : `${thresholds[level + 1] - snapshot.total_xp} XP to ${names[level + 1]}`}</Text></View>
           </TouchableOpacity>
         </View>
 
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   title: {
-    fontSize: 22,
+    fontSize: 19,
     fontFamily: 'Figtree-Bold',
     fontWeight: '700',
     color: '#1E293B',

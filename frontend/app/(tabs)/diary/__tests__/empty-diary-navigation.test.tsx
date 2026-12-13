@@ -6,10 +6,11 @@ const mockPush = jest.fn();
 const mockToast = jest.fn();
 let mockParams: Record<string, unknown> = {};
 let mockIsLoading = false;
+let mockDiaries: any[] = [];
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn() }), useLocalSearchParams: () => mockParams }));
 jest.mock('@/providers/auth-provider', () => ({ useAuthContext: () => ({ user: { id: 'user-1' }, profile: { id: 'user-1' } }) }));
 jest.mock('@/hooks/use-user-entries', () => ({ useUserEntries: () => ({ entries: [], entriesByDate: {}, isLoading: mockIsLoading, unseenEntryIds: new Set() }) }));
-jest.mock('@/hooks/use-diaries', () => ({ useDiaries: () => ({ diaries: [], updateDiary: jest.fn(), isUpdating: false }) }));
+jest.mock('@/hooks/use-diaries', () => ({ useDiaries: () => ({ diaries: mockDiaries, updateDiary: jest.fn(), isUpdating: false }) }));
 jest.mock('@/hooks/use-popup-params', () => ({ usePopupParams: () => ({ isPopupVisible: false }) }));
 jest.mock('@/hooks/use-responsive', () => ({ useResponsive: () => ({}) }));
 jest.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mockToast }) }));
@@ -33,7 +34,7 @@ jest.mock('expo-sharing', () => ({}));
 jest.mock('expo-file-system/legacy', () => ({}));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 
-beforeEach(() => { mockPush.mockClear(); mockToast.mockClear(); mockIsLoading = false; mockParams = { diaryId: 'diary-123', title: 'Summer' }; });
+beforeEach(() => { mockPush.mockClear(); mockToast.mockClear(); mockIsLoading = false; mockDiaries = []; mockParams = { diaryId: 'diary-123', title: 'Summer' }; });
 test('starts the diary opening transition only after entries finish loading', () => {
   mockIsLoading = true;
   const screen = render(<DiaryEntriesScreen />);
@@ -55,4 +56,13 @@ test.each([undefined, '', '  '])('start capturing with diary ID %p shows an erro
   fireEvent.press(screen.getByText('Start Capturing'));
   expect(mockPush).not.toHaveBeenCalled();
   expect(mockToast).toHaveBeenCalledWith('An error occurred while setting things up.', 'error');
+});
+
+test('a lone diary options action remains circular', () => {
+  mockDiaries = [{ id: 'diary-123', name: 'Summer' }];
+  const screen = render(<DiaryEntriesScreen />);
+  const button = screen.getByLabelText('Diary options');
+  const style = require('react-native').StyleSheet.flatten(button.props.style);
+  expect(style.width).toBe(style.height);
+  expect(style.width).toBeGreaterThan(0);
 });

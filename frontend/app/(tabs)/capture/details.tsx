@@ -570,7 +570,7 @@ export default function DetailsScreen() {
         style={styles.scrollContent}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <HeaderFade />
+        <HeaderFade style={{ height: 12 }} />
         <ScrollView ref={detailsScrollRef} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.detailsScrollContent}>
         <View style={styles.photoFrame}>
           <View style={styles.photoInner}>

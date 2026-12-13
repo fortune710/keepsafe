@@ -383,7 +383,7 @@ export default function DiaryEntriesScreen() {
               </Pressable>
             )}
             {currentDiary && (
-              <Pressable style={styles.headerAction} onPress={() => setIsDiaryMenuVisible((open) => !open)} accessibilityRole="button" accessibilityLabel="Diary options" accessibilityState={{ expanded: isDiaryMenuVisible }}>
+              <Pressable style={[styles.headerAction, !showFilter && styles.singleHeaderAction]} onPress={() => setIsDiaryMenuVisible((open) => !open)} accessibilityRole="button" accessibilityLabel="Diary options" accessibilityState={{ expanded: isDiaryMenuVisible }}>
                 <MoreHorizontal color="#64748B" size={24} />
               </Pressable>
             )}
@@ -624,6 +624,7 @@ const styles = StyleSheet.create({
   headerActionsSheen: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(71, 85, 105, 0.025)' },
   headerActionsBorder: { ...StyleSheet.absoluteFill, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.35)' },
   headerAction: { paddingHorizontal: scale(16), paddingVertical: verticalScale(10), alignItems: 'center', justifyContent: 'center' },
+  singleHeaderAction: { width: scale(44), height: scale(44), paddingHorizontal: 0, paddingVertical: 0 },
   menuDismiss: { ...StyleSheet.absoluteFill, zIndex: 2 },
   diaryMenu: { position: 'absolute', right: 0, top: '100%', marginTop: verticalScale(8), minWidth: scale(180), borderRadius: scale(18), overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.35)' },
   menuSheen: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(71, 85, 105, 0.025)' },

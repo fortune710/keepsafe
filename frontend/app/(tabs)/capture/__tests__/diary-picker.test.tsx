@@ -144,3 +144,9 @@ test('the default diary uses the user ID regardless of its name', async () => {
   fireEvent.press(screen.getByText('Save Privately'));
   await waitFor(() => expect(mockSaveEntry).toHaveBeenCalledWith(expect.objectContaining({ diaryId: 'user-1' })));
 });
+
+test('keeps the fade under the capture header shallow', () => {
+  const { HeaderFade } = require('@/components/ui/header-fade');
+  const screen = render(<DetailsScreen />);
+  expect(screen.UNSAFE_getByType(HeaderFade).props.style).toEqual(expect.objectContaining({ height: 12 }));
+});
