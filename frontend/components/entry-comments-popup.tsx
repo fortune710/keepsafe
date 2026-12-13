@@ -4,7 +4,6 @@ import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { X, Send, CreditCard as Edit3, Trash2 } from 'lucide-react-native';
 import { useEntryComments } from '@/hooks/use-entry-comments';
 import { useAuthContext } from '@/providers/auth-provider';
-import ToastMessage from './toast-message';
 import { useToast } from '@/hooks/use-toast';
 import { getDefaultAvatarUrl } from '@/lib/utils';
 

@@ -53,7 +53,7 @@ export function CreateDiarySheet({
   };
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} maxHeight="68%">
+    <BottomSheet visible={visible} onClose={onClose} maxHeight="68%" title={step === 'choice' ? 'New Item' : 'New Diary'}>
       <Animated.View style={styles.content} layout={LinearTransition.duration(220).reduceMotion(ReduceMotion.System)}>
         {step === 'choice' ? (
           <Animated.View key="choice" entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)}>
@@ -109,8 +109,8 @@ export function CreateDiarySheet({
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: scale(20), paddingBottom: verticalScale(44) },
-  option: { alignItems: 'center', flexDirection: 'row', paddingVertical: 10, marginBottom: 2 },
+  content: { paddingHorizontal: scale(18), paddingBottom: verticalScale(36) },
+  option: { alignItems: 'center', flexDirection: 'row', paddingVertical: 8, marginBottom: 2 },
   optionIcon: { alignItems: 'center', backgroundColor: '#64748B15', borderRadius: 22, height: 44, justifyContent: 'center', marginRight: 16, width: 44 },
   optionCopy: { flex: 1 },
   optionTitle: { color: '#1E293B', fontFamily: 'Figtree-SemiBold', fontSize: 16, marginBottom: 2 },

@@ -10,7 +10,7 @@ interface MusicCanvasItemProps {
 
 export function MusicCanvasItem({ music, onPress }: MusicCanvasItemProps) {
     return (
-        <TouchableOpacity style={styles.musicContainer} onPress={onPress}>
+        <TouchableOpacity style={styles.musicContainer} onPress={onPress} accessibilityRole="button" accessibilityLabel={`Preview ${music.title} by ${music.artist}`} disabled={!onPress}>
             <Image source={{ uri: music.cover }} style={styles.musicImage} />
             <Text style={styles.textStyle}>{music.title} - {music.artist}</Text>
         </TouchableOpacity>

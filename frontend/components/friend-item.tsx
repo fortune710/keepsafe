@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Image, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { Plus, X } from 'lucide-react-native';
 import { FRIENDSHIP_STATUS } from '@/constants/supabase';
 import { Colors } from '@/lib/constants';
-import { moderateScale, scale, verticalScale } from 'react-native-size-matters';
+import { FriendIdentity } from '@/components/friends/friend-identity';
+import { scale, verticalScale } from 'react-native-size-matters';
 
 export interface Friend {
   id: string;
@@ -104,14 +105,7 @@ export default function FriendItem({ friend, onRemove, onPress, onAccept, onDecl
       <View
         style={styles.container}
       >
-        <View style={styles.avatarContainer}>
-          <Image source={{ uri: friend.avatar }} style={styles.avatar} />
-        </View>
-
-        <View style={styles.friendInfo}>
-          <Text style={styles.friendName}>{friend.name}</Text>
-          <Text style={styles.friendEmail}>{friend.username}</Text>
-        </View>
+        <FriendIdentity name={friend.name} username={friend.username} avatarUrl={friend.avatar} />
 
         {friend.status === 'pending' ? (
           <View style={styles.pendingActions}>
@@ -151,15 +145,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  avatarContainer: {
-    position: 'relative',
-    marginRight: 16,
-  },
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-  },
   statusIndicator: {
     position: 'absolute',
     bottom: -2,
@@ -170,21 +155,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'white',
     zIndex: 100
-  },
-  friendInfo: {
-    flex: 1,
-  },
-  friendName: {
-    fontSize: moderateScale(14),
-    fontFamily: 'Figtree-Bold',
-    fontWeight: '600',
-    color: '#1E293B',
-    marginBottom: 2,
-  },
-  friendEmail: {
-    fontSize: moderateScale(12),
-    fontFamily: 'Figtree-SemiBold',
-    color: Colors.textMuted,
   },
   statusText: {
     fontSize: 12,
