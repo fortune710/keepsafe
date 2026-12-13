@@ -90,3 +90,19 @@ test('every promotion yields a larger diary with a distinct binding and palette'
     expect(diaries[level].height).toBeGreaterThan(diaries[level - 1].height);
   }
 });
+
+test('plays one success haptic for a milestone even when reduced motion is enabled', async () => {
+  const { AccessibilityInfo, AppState } = require('react-native');
+  const Haptics = require('expo-haptics');
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+  const previousState = AppState.currentState;
+  AppState.currentState = 'active';
+  Haptics.notificationAsync.mockResolvedValue(undefined);
+  const view = render(<MilestoneCelebrationScreen />);
+  await require('@testing-library/react-native').waitFor(() => {
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
+  });
+  view.rerender(<MilestoneCelebrationScreen />);
+  expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);
+  AppState.currentState = previousState;
+});

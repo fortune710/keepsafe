@@ -104,6 +104,7 @@
     "react-native-reanimated": "4.5.1",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
+    "react-native-share": "^12.3.1",
     "react-native-size-matters": "^0.4.2",
     "react-native-svg": "15.15.4",
     "react-native-text-ticker": "^1.15.0",

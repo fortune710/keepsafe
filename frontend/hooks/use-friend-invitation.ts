@@ -1,7 +1,9 @@
 import { useCallback } from 'react';
 import { ShareOptions } from '@/types/friends';
 import * as Clipboard from 'expo-clipboard';
-import { Share } from 'react-native';
+import { Platform, Share } from 'react-native';
+import NativeShare from 'react-native-share';
+import { Asset } from 'expo-asset';
 import { useAuthContext } from '@/providers/auth-provider';
 import { generateDeepLinkUrl } from '@/lib/utils';
 
@@ -47,6 +49,20 @@ export function useFriendInvitation(): UseFriendInvitationResult {
       const message = [shareOptions.title, shareOptions.message, shareOptions.url]
         .filter(Boolean)
         .join('\n\n');
+      if (Platform.OS === 'ios') {
+        const asset = Asset.fromModule(require('@/assets/images/icon.png'));
+        await asset.downloadAsync();
+        const icon = asset.localUri ?? asset.uri;
+        const result = await NativeShare.open({
+          failOnCancel: false,
+          activityItemSources: [{
+            placeholderItem: { type: 'text', content: message },
+            item: { default: { type: 'text', content: message } },
+            linkMetadata: { title: shareOptions.title, icon },
+          }],
+        });
+        return !result.dismissedAction && result.success;
+      }
       const result = await Share.share(
         { title: shareOptions.title, message },
         { subject: shareOptions.title },

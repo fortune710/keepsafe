@@ -1,7 +1,11 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Switch } from 'react-native';
 import { router } from 'expo-router';
-import { BellRing, UsersRound, CalendarClock, UserRoundPlus } from 'lucide-react-native';
+import { HugeiconsIcon } from '@hugeicons/react-native';
+import Notification02Icon from '@hugeicons/core-free-icons/Notification02Icon';
+import Calendar01Icon from '@hugeicons/core-free-icons/Calendar01Icon';
+import { UsersIcon } from '@/components/icons/users-icon';
+import { UserAddIcon } from '@/components/icons/user-add-icon';
 import { BackButton } from '@/components/back-button';
 import { NotificationSettings } from '@/types/notifications';
 import { useNotificationSettings } from '@/hooks/use-notification-settings';
@@ -25,29 +29,29 @@ const DEFAULT_SETTINGS: NotificationSetting[] = [
   {
     id: NotificationSettings.PUSH_NOTIFICATIONS,
     title: 'Push Notifications',
-    description: 'Receive notifications on your device',
-    icon: BellRing,
+    description: 'Get notifications on this device',
+    icon: (props: { color: string; size: number }) => <HugeiconsIcon icon={Notification02Icon} {...props} />,
     enabled: true,
   },
   {
     id: NotificationSettings.FRIEND_ACTIVITY,
     title: 'Friend Activity',
-    description: 'When friends share moments with you',
-    icon: UsersRound,
+    description: 'When friends share moments',
+    icon: UsersIcon,
     enabled: true,
   },
   {
     id: NotificationSettings.ENTRY_REMINDER,
     title: 'Memory Reminders',
-    description: 'Daily prompts to capture moments',
-    icon: CalendarClock,
+    description: 'Daily prompts to capture memories',
+    icon: (props: { color: string; size: number }) => <HugeiconsIcon icon={Calendar01Icon} {...props} />,
     enabled: false,
   },
   {
     id: NotificationSettings.FRIEND_REQUESTS,
     title: 'Friend Requests',
-    description: 'When someone sends you a friend request or accepts your request',
-    icon: UserRoundPlus,
+    description: 'New and accepted requests',
+    icon: UserAddIcon,
     enabled: true,
   },
 ];
@@ -89,7 +93,7 @@ export default function NotificationsScreen() {
                 
                 <View style={styles.settingContent}>
                   <Text style={styles.settingTitle}>{setting.title}</Text>
-                  <Text style={styles.settingDescription}>{setting.description}</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={styles.settingDescription}>{setting.description}</Text>
                 </View>
                 
                 <Switch
@@ -172,13 +176,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   settingTitle: {
-    fontSize: 16,
+    fontSize: scale(14),
     fontFamily: 'Figtree-SemiBold',
     color: '#1E293B',
     marginBottom: 2,
   },
   settingDescription: {
-    fontSize: 14,
+    fontSize: scale(12),
     fontFamily: 'Figtree-Regular',
     color: '#64748B',
   },
