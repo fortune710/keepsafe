@@ -1,4 +1,4 @@
-import { type Ref, useCallback, useEffect, useMemo, useState } from "react";
+import { type Ref, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type AccessibilityActionEvent,
   StyleSheet,
@@ -163,9 +163,10 @@ export function WheelPicker({
   // True from touch-down until the wheel rests.
   const busy = useSharedValue(false);
   const start = useSharedValue(0);
-  const touchY = useSharedValue(0);
   const spinning = useSharedValue(false);
   const max = useSharedValue(last);
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
 
   useEffect(() => {
     max.value = last;
@@ -178,7 +179,8 @@ export function WheelPicker({
   const report = useCallback(
     (index: number) => {
       setCenter(index);
-      const option = options[clamp(index, 0, last)];
+      const currentOptions = optionsRef.current;
+      const option = currentOptions[clamp(index, 0, currentOptions.length - 1)];
       if (option === undefined) return;
       const next = wheelOptionValue(option);
       if (!controlled) setInternal(next);
@@ -189,7 +191,8 @@ export function WheelPicker({
 
   const commit = useCallback(
     (index: number) => {
-      const option = options[clamp(index, 0, last)];
+      const currentOptions = optionsRef.current;
+      const option = currentOptions[clamp(index, 0, currentOptions.length - 1)];
       if (option !== undefined) onValueCommit?.(wheelOptionValue(option));
     },
     [last, onValueCommit, options],
@@ -228,8 +231,14 @@ export function WheelPicker({
     const done = (finished?: boolean) => {
       "worklet";
       if (!finished) return;
+      const settled = clamp(to, 0, max.value);
+      scroll.value = settled;
+      if (reported.value !== settled) {
+        reported.value = settled;
+        scheduleOnRN(report, settled);
+      }
       busy.value = false;
-      scheduleOnRN(commit, to);
+      scheduleOnRN(commit, settled);
     };
     if (reduce || Math.abs(distance) < 0.001) {
       scroll.value = to;
@@ -260,10 +269,9 @@ export function WheelPicker({
     // Vertical drags own the wheel; sideways ones go on to the page.
     .activeOffsetY([-4, 4])
     .failOffsetX([-16, 16])
-    .onBegin((event) => {
+    .onBegin(() => {
       // A touch on a moving wheel stops it; one on a resting wheel may be a tap.
       spinning.value = busy.value;
-      touchY.value = event.y;
       cancelAnimation(scroll);
       busy.value = true;
       start.value = scroll.value;
@@ -275,7 +283,8 @@ export function WheelPicker({
         scroll.value = max.value + rubberBand(next - max.value, span);
       else scroll.value = next;
     })
-    .onEnd((event) => {
+    .onEnd((event, success) => {
+      if (!success) return;
       const from = scroll.value;
       // Pulled past an end: spring back to it.
       if (from < 0 || from > max.value) {
@@ -296,21 +305,22 @@ export function WheelPicker({
     })
     .onFinalize((_, success) => {
       if (success || !busy.value) return;
-      // A touch that never became a drag. On a resting wheel it's a tap, and
-      // a row above or below the center turns the wheel to it; on a moving
-      // wheel it stopped the spin, which lands on the nearest row.
       const here = Math.round(scroll.value);
-      let rows = 0;
-      if (!spinning.value) {
-        const turn = Math.asin(
-          clamp((touchY.value - height / 2) / radius, -1, 1),
-        );
-        rows = Math.round(turn / (angle * DEG));
-      }
-      settle(clamp(here + rows, 0, max.value), 0, rows ? STEP_MS : SNAP_MS);
+      settle(clamp(here, 0, max.value), 0, SNAP_MS);
     });
 
-  const gesture = pan;
+  const tap = Gesture.Tap()
+    .enabled(!disabled && options.length > 1)
+    .maxDistance(8)
+    .onEnd((event, success) => {
+      if (!success) return;
+      cancelAnimation(scroll);
+      const turn = Math.asin(clamp((event.y - height / 2) / radius, -1, 1));
+      const rows = spinning.value ? 0 : Math.round(turn / (angle * DEG));
+      busy.value = true;
+      settle(clamp(Math.round(scroll.value) + rows, 0, max.value), 0, rows ? STEP_MS : SNAP_MS);
+    });
+  const gesture = Gesture.Race(pan, tap);
 
   const adjust = (event: AccessibilityActionEvent) => {
     if (disabled) return;

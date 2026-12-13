@@ -404,7 +404,13 @@ export function BottomSheet({
             ? floor + Math.sqrt(next - floor) * 3
             : next;
     })
-    .onEnd((event) => {
+    .onEnd((event, success) => {
+      if (!success) {
+        locked.value = false;
+        if (moving.value) y.value = withSpring(resting.value, SPRING_SHEET);
+        moving.value = false;
+        return;
+      }
       if (!moving.value) return;
       moving.value = false;
       const list = offsets.value;

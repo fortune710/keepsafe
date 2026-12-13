@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -103,6 +104,7 @@ type MorphingModalProps = {
   disableAnimation?: boolean;
   /** Render inside an existing native modal and report completion of the exit. */
   onExitComplete?: () => void;
+  onMountOpen?: () => void;
   contentStyle?: StyleProp<ViewStyle>;
   keyboardAware?: boolean;
 };
@@ -124,6 +126,7 @@ function MorphingModal({
   className = "",
   disableAnimation = false,
   onExitComplete,
+  onMountOpen,
   contentStyle,
   keyboardAware = false,
 }: MorphingModalProps) {
@@ -132,6 +135,9 @@ function MorphingModal({
   const window = useWindowDimensions();
   const keyboard = useAnimatedKeyboard();
   const open = view !== null;
+  useLayoutEffect(() => {
+    if (open) onMountOpen?.();
+  }, [open]);
 
   // Stay mounted through the close, showing the last view.
   const [present, setPresent] = useState(open);
@@ -213,7 +219,11 @@ function MorphingModal({
           ? event.translationY
           : -Math.sqrt(-event.translationY) * 3;
     })
-    .onEnd((event) => {
+    .onEnd((event, success) => {
+      if (!success) {
+        drag.value = withSpring(0, SPRING_OPEN);
+        return;
+      }
       if (
         event.translationY > DISMISS_DISTANCE ||
         event.velocityY > DISMISS_VELOCITY
@@ -458,12 +468,14 @@ export function BottomSheet({ visible, onClose, onDismiss, children, height, max
   const onDismissRef = useRef(onDismiss);
   onDismissRef.current = onDismiss;
   const visibleRef = useRef(visible);
+  const enteredRef = useRef(false);
   visibleRef.current = visible;
   const pixels = (value: number | `${number}%` | undefined) =>
     typeof value === 'string' ? window.height * parseFloat(value) / 100 : value;
 
   useEffect(() => {
     if (visible) setModalVisible(true);
+    else if (!enteredRef.current) setModalVisible(false);
   }, [visible]);
 
   useEffect(() => {
@@ -481,7 +493,13 @@ export function BottomSheet({ visible, onClose, onDismiss, children, height, max
           <MorphingModal
             view={visible ? 'sheet' : null}
             onClose={onClose}
-            onExitComplete={() => { if (!visibleRef.current) setModalVisible(false); }}
+            onMountOpen={() => { enteredRef.current = true; }}
+            onExitComplete={() => {
+              if (!visibleRef.current) {
+                enteredRef.current = false;
+                setModalVisible(false);
+              }
+            }}
             bottomInset={insets.bottom}
             accessibilityLabel={accessibilityLabel ?? title ?? 'Bottom sheet'}
             keyboardAware
