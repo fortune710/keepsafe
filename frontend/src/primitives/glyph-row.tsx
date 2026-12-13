@@ -105,5 +105,5 @@ export function GlyphRow({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "baseline" },
+  row: { flexDirection: "row", flexWrap: "wrap", flexShrink: 1, maxWidth: "100%", alignItems: "baseline" },
 });

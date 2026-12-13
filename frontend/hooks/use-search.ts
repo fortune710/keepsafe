@@ -11,6 +11,7 @@ export interface SearchMessage {
   id: string;
   role: SearchRole;
   content: string;
+  entries?: SearchStreamEvent['entries'];
   activity?: { steps: AgentActivityStep[]; working: boolean };
 }
 
@@ -41,6 +42,7 @@ export function useSearch(params: UseSearchParams = {}): UseSearchResult {
   const [input, setInput] = useState('');
 
   const abortRef = useRef<AbortController | null>(null);
+  const requestSequence = useRef(0);
 
   const reset = useCallback(() => {
     if (abortRef.current) {
@@ -70,6 +72,7 @@ export function useSearch(params: UseSearchParams = {}): UseSearchResult {
       }
       const controller = new AbortController();
       abortRef.current = controller;
+      const requestId = `${Date.now()}-${++requestSequence.current}`;
 
       setIsLoading(true);
       setLoadingText('Preparing your memories...');
@@ -77,11 +80,11 @@ export function useSearch(params: UseSearchParams = {}): UseSearchResult {
 
       // Seed messages with the user query and an empty assistant message for streaming
       const userMessage: SearchMessage = {
-        id: `user-${Date.now()}`,
+        id: `user-${requestId}`,
         role: 'user',
         content: query,
       };
-      const assistantMessageId = `assistant-${Date.now()}`;
+      const assistantMessageId = `assistant-${requestId}`;
       const assistantMessage: SearchMessage = {
         id: assistantMessageId,
         role: 'assistant',
@@ -103,13 +106,14 @@ export function useSearch(params: UseSearchParams = {}): UseSearchResult {
       };
 
       let failureReported = false;
+      const isCurrent = () => abortRef.current === controller && !controller.signal.aborted;
       try {
         posthog.capture('ai_search');
         await SearchService.streamSearch({
           query,
           signal: controller.signal,
           onEvent: (event: SearchStreamEvent) => {
-            if (controller.signal.aborted || !event || !event.type) return;
+            if (!isCurrent() || !event || !event.type) return;
 
             if (event.type === 'status') {
               setLoadingText(event.text ?? '');
@@ -152,11 +156,7 @@ export function useSearch(params: UseSearchParams = {}): UseSearchResult {
             }
 
             if (event.type === 'results' && Array.isArray(event.entries)) {
-              const jsonBlock = `\n\n\`\`\`json\n${JSON.stringify(
-                event.entries,
-                null,
-                2
-              )}\n\`\`\``;
+              const entries = event.entries;
               setMessages((prev) => {
                 const updated = [...prev];
                 const lastIndex = updated.findIndex((m) => m.id === assistantMessageId);
@@ -164,13 +164,14 @@ export function useSearch(params: UseSearchParams = {}): UseSearchResult {
                   updated.push({
                     id: assistantMessageId,
                     role: 'assistant',
-                    content: jsonBlock,
+                    content: '',
+                    entries,
                   });
                   return updated;
                 }
                 updated[lastIndex] = {
                   ...updated[lastIndex],
-                  content: updated[lastIndex].content + jsonBlock,
+                  entries: [...(updated[lastIndex].entries ?? []), ...entries],
                 };
                 return updated;
               });
@@ -181,8 +182,7 @@ export function useSearch(params: UseSearchParams = {}): UseSearchResult {
               const finalText = event.text;
               if (finalText?.trim()) setMessages((current) => current.map((message) => {
                 if (message.id !== assistantMessageId) return message;
-                const resultBlock = message.content.match(/\n\n```json\n[\s\S]*?\n```/)?.[0] ?? '';
-                return { ...message, content: finalText + resultBlock };
+                return { ...message, content: finalText };
               }));
               finishActivity();
               setIsLoading(false);
@@ -193,23 +193,21 @@ export function useSearch(params: UseSearchParams = {}): UseSearchResult {
             }
           },
           onError: (err) => {
-            if (controller.signal.aborted) return;
+            if (!isCurrent()) return;
             finishActivity();
             setIsLoading(false);
             setLoadingText('');
-            if (abortRef.current === controller) abortRef.current = null;
             if (!failureReported) posthog.capture('ai_search_failed');
             failureReported = true;
             logger.error('Search stream error', { error: err.message });
             setError(err.message || 'Something went wrong while searching.');
           },
           onFinish: () => {
-            if (controller.signal.aborted) return;
+            if (!isCurrent() || failureReported) return;
             finishActivity();
             posthog.capture('ai_search_completed');
             setIsLoading(false);
             setLoadingText('');
-            abortRef.current = null;
 
             if (onFinish) {
               setMessages((current) => {
@@ -224,7 +222,7 @@ export function useSearch(params: UseSearchParams = {}): UseSearchResult {
           },
         });
       } catch (err: any) {
-        if (err?.name === 'AbortError') {
+        if (err?.name === 'AbortError' || !isCurrent() || failureReported) {
           // Swallow aborts
           return;
         }
@@ -233,7 +231,8 @@ export function useSearch(params: UseSearchParams = {}): UseSearchResult {
         setError(err?.message || 'Search failed.');
         setIsLoading(false);
         setLoadingText('');
-        abortRef.current = null;
+      } finally {
+        if (abortRef.current === controller) abortRef.current = null;
       }
     },
     [input, onFinish, user?.id]

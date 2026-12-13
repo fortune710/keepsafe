@@ -51,7 +51,7 @@ describe('useSearch', () => {
     expect(result.current.messages[1].content).toBe('Hello world');
   });
 
-  it('appends results events as JSON blocks', async () => {
+  it('stores results events separately from the answer', async () => {
     (SearchService.streamSearch as jest.Mock).mockImplementation(
       async ({ onEvent, onFinish }: { onEvent: (event: SearchStreamEvent) => void; onFinish: () => void }) => {
         onEvent({ type: 'delta', text: 'Results:' });
@@ -68,8 +68,8 @@ describe('useSearch', () => {
     });
 
     const assistantMessage = result.current.messages.find((m) => m.role === 'assistant');
-    expect(assistantMessage?.content).toContain('```json');
-    expect(assistantMessage?.content).toContain('"entry_id": "1"');
+    expect(assistantMessage?.content).toBe('Done');
+    expect(assistantMessage?.entries).toEqual([{ entry_id: '1', type: 'photo' }]);
   });
 
   it('keeps streamed status updates as ordered activity steps for each search', async () => {
@@ -132,6 +132,46 @@ describe('useSearch', () => {
     await act(async () => { await result.current.startSearch('memories'); });
     expect(result.current.messages[1].content).toContain('Complete answer');
     expect(result.current.messages[1].content).not.toContain('Partial');
-    expect(result.current.messages[1].content).toContain('"entry_id": "1"');
+    expect(result.current.messages[1].entries).toEqual([{ entry_id: '1', type: 'photo' }]);
+  });
+
+  it('does not treat a JSON fence in the answer as a results event', async () => {
+    const answer = 'Example:\n\n```json\n{"example":true}\n```';
+    (SearchService.streamSearch as jest.Mock).mockImplementation(async ({ onEvent, onFinish }) => {
+      onEvent({ type: 'delta', text: answer });
+      onEvent({ type: 'final', text: answer });
+      onEvent({ type: 'results', entries: [{ entry_id: '1', type: 'photo' }] });
+      onFinish();
+    });
+    const { result } = renderHook(() => useSearch());
+    await act(async () => { await result.current.startSearch('memories'); });
+    const content = result.current.messages[1].content;
+    expect(content.match(/"example":true/g)).toHaveLength(1);
+    expect(result.current.messages[1].entries).toEqual([{ entry_id: '1', type: 'photo' }]);
+  });
+
+  it('does not let a failed request overwrite a retry', async () => {
+    let failFirst!: (error: Error) => void;
+    let rejectFirst!: (error: Error) => void;
+    let finishRetry!: () => void;
+    (SearchService.streamSearch as jest.Mock)
+      .mockImplementationOnce(({ onError }) => {
+        failFirst = onError;
+        return new Promise<void>((_, reject) => { rejectFirst = reject; });
+      })
+      .mockImplementationOnce(({ onEvent, onFinish }) => new Promise<void>((resolve) => {
+        finishRetry = () => { onEvent({ type: 'final', text: 'Retry succeeded' }); onFinish(); resolve(); };
+      }));
+    const { result } = renderHook(() => useSearch());
+    let first!: Promise<void>;
+    let retry!: Promise<void>;
+    act(() => { first = result.current.startSearch('first'); });
+    act(() => { failFirst(new Error('First failed')); });
+    act(() => { retry = result.current.startSearch('retry'); });
+    await act(async () => { rejectFirst(new Error('First failed')); await first; });
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.error).toBeNull();
+    await act(async () => { finishRetry(); await retry; });
+    expect(result.current.messages.at(-1)?.content).toBe('Retry succeeded');
   });
 });

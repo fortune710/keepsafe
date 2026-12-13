@@ -1,5 +1,5 @@
 import { ReplayScreenShield } from '@/components/replay-screen-shield';
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -119,31 +119,8 @@ const SearchEntryPreview: React.FC<SearchEntryPreviewProps> = ({ entry }) => {
 const SearchMessage: React.FC<SearchMessageProps> = ({ message }) => {
   const isAssistant = message.role === 'assistant';
 
-  const { cleanText, entries } = useMemo(() => {
-    const content = message.content ?? '';
-    const codeBlockRegex = /```json([\s\S]*?)```/i;
-    const match = content.match(codeBlockRegex);
-
-    let parsedEntries: any[] = [];
-    if (match && match[1]) {
-      const jsonText = match[1].trim();
-      try {
-        const parsed = JSON.parse(jsonText);
-        if (Array.isArray(parsed)) {
-          parsedEntries = parsed;
-        }
-      } catch (error) {
-        console.warn('SearchMessage: failed to parse JSON code block', error);
-      }
-    }
-
-    const cleaned = match ? content.replace(codeBlockRegex, '').trim() : content;
-
-    return {
-      cleanText: cleaned,
-      entries: parsedEntries,
-    };
-  }, [message.content]);
+  const cleanText = message.content ?? '';
+  const entries = message.entries ?? [];
 
   return (
     <View style={styles.searchMessageContainer}>
