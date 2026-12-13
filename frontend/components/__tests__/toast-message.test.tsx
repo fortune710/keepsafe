@@ -2,7 +2,7 @@ import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { Button } from 'react-native';
 import { ToastProvider, useToastContext } from '@/providers/toast-provider';
-import { toastStore } from '@/src/components/toast/toast-store';
+import { toast, toastStore } from '@/src/components/toast/toast-store';
 
 jest.mock('@/src/components/toast/toaster', () => ({ Toaster: () => null }));
 
@@ -40,4 +40,16 @@ test('preserves custom error title and duration and supports consecutive toasts'
   expect(toastStore.getSnapshot()[0].dismissed).toBe(false);
   fireEvent.press(screen.getByText('Dismiss'));
   expect(toastStore.getSnapshot()[0].dismissed).toBe(true);
+});
+
+test('dismisses an empty ID without dismissing other toasts', () => {
+  act(() => {
+    toast('First', { id: '', duration: 0 });
+    toast('Second', { id: 'other', duration: 0 });
+    toast.dismiss('');
+  });
+  expect(toastStore.getSnapshot()).toEqual([
+    expect.objectContaining({ id: '', dismissed: true }),
+    expect.objectContaining({ id: 'other', dismissed: false }),
+  ]);
 });

@@ -40,13 +40,13 @@ export function usePresence<T>(
     });
   }
 
-  const exitingKeys = items
+  const exitingKeys = JSON.stringify(items
     .filter((item) => item.exiting)
     .map((item) => item.key)
-    .join("\n");
+  );
 
   useEffect(() => {
-    if (!exitingKeys) return;
+    if (exitingKeys === "[]") return;
     const timers = items
       .filter((item) => item.exiting)
       .map((item) =>

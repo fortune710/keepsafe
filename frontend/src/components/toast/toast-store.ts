@@ -106,7 +106,7 @@ function update(id: string, patch: ToastOptions & { title?: string }) {
 }
 
 function dismiss(id?: string) {
-  const ids = id ? [id] : items.map((item) => item.id);
+  const ids = id === undefined ? items.map((item) => item.id) : [id];
   for (const each of ids) stopTimer(each);
   items = items.map((item) =>
     ids.includes(item.id) ? { ...item, dismissed: true } : item,

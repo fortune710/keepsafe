@@ -244,7 +244,7 @@ export function Toaster({
               zIndex={target ? 100 - target.depth : 0}
               // Collapsed toasts wait unseen behind the front one, so only
               // the front one takes touches until the stack spreads out.
-              interactive={!!target && (expanded || target.depth === 0)}
+              interactive={!!target && ((expanded && target.depth < visibleToasts) || target.depth === 0)}
               position={position}
               reduce={reduce}
               onMeasure={onMeasure}
