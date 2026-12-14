@@ -58,3 +58,10 @@ test('recovers when both the replacement and cached portrait fail', async () => 
   fireEvent(view.UNSAFE_getByType(Image), 'error');
   expect(view.getByTestId('friend-avatar-fallback')).toBeTruthy();
 });
+
+test('uses the loaded candidate directly without mounting a second copy', () => {
+  const view = render(<FriendAvatar uri="https://example.test/photo.png" name="A" />);
+  fireEvent(view.UNSAFE_getByType(Image), 'load');
+  expect(view.UNSAFE_getAllByType(Image)).toHaveLength(1);
+  expect(view.queryByTestId('friend-avatar-skeleton')).toBeNull();
+});
