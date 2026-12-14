@@ -23,7 +23,10 @@ export function FriendAvatar({ uri, previousUri, name }: { uri: string; previous
   const fallback = getDefaultAvatarUrl(name || 'U');
   return (
     <View style={styles.avatar}>
-      {shown ? <Image source={{ uri: shown }} cachePolicy="memory-disk" style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} /> : null}
+      {shown ? <Image source={{ uri: shown }} cachePolicy="memory-disk" style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} onError={() => {
+        setShown(null);
+        if (failed && candidate !== fallback) { setFailed(false); setCandidate(fallback); }
+      }} /> : null}
       {!shown && !failed ? <View testID="friend-avatar-skeleton" style={[StyleSheet.absoluteFill, styles.skeleton]} /> : null}
       {!checkingCache && !failed && candidate ? <Image key={candidate} source={{ uri: candidate }} cachePolicy="memory-disk"
         style={[StyleSheet.absoluteFill, candidate !== shown && styles.hidden]} contentFit="cover" accessible={false}

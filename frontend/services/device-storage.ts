@@ -148,6 +148,13 @@ class DeviceStorage {
     return await this.getItem<FriendWithProfile[]>(`friends_${userId}`);
   }
 
+  async getFriendsSnapshot(userId: string): Promise<{ friends: FriendWithProfile[] | null; isFresh: boolean }> {
+    const key = `friends_${userId}`;
+    const friends = await this.getFriends(userId);
+    const timestamp = this.memoryCache.get(key)?.timestamp;
+    return { friends, isFresh: !!friends && typeof timestamp === 'number' && Date.now() - timestamp < 60 * 60 * 1000 };
+  }
+
   async setEntries(userId: string, entries: any[]): Promise<void> {
     return this.withLock(async () => {
       const existingEntries = await this.getEntries(userId) || [];

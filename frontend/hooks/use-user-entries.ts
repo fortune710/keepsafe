@@ -65,7 +65,7 @@ async function getEntryOwnerProfile(
     };
 
     // First, try to get from device storage (friends)
-    const friends = await deviceStorage.getFriends(currentUserId);
+    const { friends, isFresh } = await deviceStorage.getFriendsSnapshot(currentUserId);
     if (!friends) {
       return await fetchFromSupabase();
     }
@@ -77,6 +77,11 @@ async function getEntryOwnerProfile(
 
     if (!friendship?.friend_profile || friendship.friend_profile.id !== ownerUserId) {
       return await fetchFromSupabase();
+    }
+
+    if (!isFresh) {
+      const current = await fetchFromSupabase().catch(() => null);
+      if (current) return current;
     }
 
     // Return only the required fields from friend profile

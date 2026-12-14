@@ -47,3 +47,14 @@ test('shows the skeleton if the prior image was evicted from the disk cache', as
   await waitFor(() => expect(view.UNSAFE_getByType(Image).props.source.uri).toBe('https://example.test/new.png'));
   expect(view.getByTestId('friend-avatar-skeleton')).toBeTruthy();
 });
+
+test('recovers when both the replacement and cached portrait fail', async () => {
+  (Image.getCachePathAsync as jest.Mock).mockResolvedValueOnce('/cache/broken.png');
+  const view = render(<FriendAvatar uri="https://example.test/new.png" previousUri="https://example.test/old.png" name="A" />);
+  await waitFor(() => expect(view.UNSAFE_getAllByType(Image)).toHaveLength(2));
+  fireEvent(view.UNSAFE_getAllByType(Image)[1], 'error');
+  fireEvent(view.UNSAFE_getAllByType(Image)[0], 'error');
+  expect(view.UNSAFE_getByType(Image).props.source.uri).toBe('https://example.test/default.png');
+  fireEvent(view.UNSAFE_getByType(Image), 'error');
+  expect(view.getByTestId('friend-avatar-fallback')).toBeTruthy();
+});

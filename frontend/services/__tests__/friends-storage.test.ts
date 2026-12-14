@@ -20,3 +20,13 @@ test('does not write a cancelled friendship response', async () => {
   await deviceStorage.setFriends('cancelled', snapshot, controller.signal);
   expect(await deviceStorage.getFriends('cancelled')).toBeNull();
 });
+
+test('retains old snapshots while reporting when profile data is stale', async () => {
+  jest.useFakeTimers();
+  await deviceStorage.setFriends('freshness', snapshot);
+  expect(await deviceStorage.getFriendsSnapshot('freshness')).toEqual({ friends: snapshot, isFresh: true });
+  jest.advanceTimersByTime(60 * 60 * 1000);
+  expect(await deviceStorage.getFriendsSnapshot('freshness')).toEqual({ friends: snapshot, isFresh: false });
+  await deviceStorage.clearFriends('freshness');
+  jest.useRealTimers();
+});
