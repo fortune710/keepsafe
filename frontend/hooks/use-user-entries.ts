@@ -123,13 +123,15 @@ export function useUserEntries(friendId?: string, diaryId?: string): UseUserEntr
   const prefetchedUrlsRef = useRef<Set<string>>(new Set());
   const queryKey = getUserEntriesQueryKey(user?.id, friendId, diaryId);
   const initialEntries = useMemo(() => {
-    if (!user?.id) return [];
+    if (!user?.id) return null;
 
     const diaryEntries = diaryId
       ? deviceStorage.peekDiaryEntries(user.id, diaryId) as EntryWithProfile[] | null
       : null;
     const cachedEntries = diaryEntries ?? deviceStorage.peekEntries(user.id) as EntryWithProfile[] | null;
-    return filterCachedEntries(cachedEntries, friendId, diaryId).slice(0, DEFAULT_PAGE_SIZE);
+    if (!cachedEntries || (diaryId && !diaryEntries && cachedEntries.length === 0)) return null;
+    const filtered = filterCachedEntries(cachedEntries, friendId, diaryId).slice(0, DEFAULT_PAGE_SIZE);
+    return diaryId && !diaryEntries && filtered.length === 0 ? null : filtered;
   }, [diaryId, friendId, user?.id]);
 
   const {
@@ -202,7 +204,7 @@ export function useUserEntries(friendId?: string, diaryId?: string): UseUserEntr
             .filter((entry, index, self) => self.findIndex((item) => item.id === entry.id) === index)
             .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
             .slice(0, DEFAULT_PAGE_SIZE);
-          await deviceStorage.setDiaryEntries(user.id, diaryId, mergedDiaryEntries);
+          void deviceStorage.setDiaryEntries(user.id, diaryId, mergedDiaryEntries).catch((error) => logger.warn('Unable to cache diary entries', error));
           return mergedDiaryEntries;
         }
 
@@ -234,10 +236,10 @@ export function useUserEntries(friendId?: string, diaryId?: string): UseUserEntr
 
       return entries;
     },
-    initialData: initialEntries.length > 0
+    initialData: initialEntries !== null
       ? { pages: [initialEntries], pageParams: [null] }
       : undefined,
-    initialDataUpdatedAt: initialEntries.length > 0 ? 0 : undefined,
+    initialDataUpdatedAt: initialEntries !== null ? 0 : undefined,
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage: EntryWithProfile[]) => {
       if (!lastPage || lastPage.length < DEFAULT_PAGE_SIZE) {
@@ -246,11 +248,12 @@ export function useUserEntries(friendId?: string, diaryId?: string): UseUserEntr
       return lastPage[lastPage.length - 1].created_at;
     },
     enabled: !!user,
+    retry: 1,
     staleTime: 1000 * 60 * 10, // 10 minutes
   });
 
   useEffect(() => {
-    if (!user?.id || initialEntries.length > 0) return;
+    if (!user?.id || initialEntries !== null) return;
 
     let isCancelled = false;
     const hydrateEntries = async () => {
@@ -259,7 +262,7 @@ export function useUserEntries(friendId?: string, diaryId?: string): UseUserEntr
         : await deviceStorage.getEntries(user.id) as EntryWithProfile[] | null;
       const fallbackEntries = storedEntries ?? await deviceStorage.getEntries(user.id) as EntryWithProfile[] | null;
       const cachedEntries = filterCachedEntries(fallbackEntries, friendId, diaryId).slice(0, DEFAULT_PAGE_SIZE);
-      if (isCancelled || cachedEntries.length === 0) return;
+      if (isCancelled || (!storedEntries && cachedEntries.length === 0)) return;
 
       queryClient.setQueryData<InfiniteData<EntryWithProfile[], string | null>>(
         queryKey,
@@ -271,9 +274,9 @@ export function useUserEntries(friendId?: string, diaryId?: string): UseUserEntr
     return () => {
       isCancelled = true;
     };
-  }, [diaryId, friendId, initialEntries.length, queryClient, user?.id]);
+  }, [diaryId, friendId, initialEntries, queryClient, user?.id]);
 
-  const entries = data?.pages.flat() || [];
+  const entries = useMemo(() => data?.pages.flat() || [], [data]);
   const lastPage = data?.pages[data.pages.length - 1];
   const nextCursor = lastPage ? lastPage.slice(-1)[0]?.created_at || null : null;
   const hasMore = !!hasNextPage;
@@ -808,9 +811,9 @@ export function useUserEntries(friendId?: string, diaryId?: string): UseUserEntr
   const allEntries = entries || [];
 
   // Ensure entriesByDate is always an object, never undefined
-  const entriesByDate = allEntries.length > 0
+  const entriesByDate = useMemo(() => allEntries.length > 0
     ? groupBy(allEntries, "created_at", { getLocalDateString, isUTC })
-    : {};
+    : {}, [allEntries, getLocalDateString, isUTC]);
 
   return {
     entries: allEntries,

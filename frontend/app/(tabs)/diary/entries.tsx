@@ -40,6 +40,23 @@ const MUSIC_PLAYER_ANIMATION_DURATION = 300;
 const MUSIC_PLAYER_CLEANUP_DELAY = MUSIC_PLAYER_ANIMATION_DURATION + 50;
 
 export default function DiaryEntriesScreen() {
+  const params = useLocalSearchParams<{ color?: string; style?: string; transitionX?: string; transitionY?: string; transitionWidth?: string; transitionHeight?: string }>();
+  const source = useMemo(() => {
+    const [x, y, width, height] = [params.transitionX, params.transitionY, params.transitionWidth, params.transitionHeight].map(Number);
+    return [x, y, width, height].every(Number.isFinite) && width > 0 && height > 0 ? { x, y, width, height } : null;
+  }, [params.transitionX, params.transitionY, params.transitionWidth, params.transitionHeight]);
+  const playedRef = useRef(false);
+  const [ready, setReady] = useState(!source);
+  const complete = useCallback(() => setReady(true), []);
+  return (
+    <View style={styles.container}>
+      {ready && <DiaryEntriesContent />}
+      <DiaryOpeningTransition color={params.color || '#F59E0B'} diaryStyle={params.style} source={source} playedRef={playedRef} onComplete={complete} />
+    </View>
+  );
+}
+
+function DiaryEntriesContent() {
   const { profile, user } = useAuthContext();
   const router = useRouter();
   const params = useLocalSearchParams<{
@@ -58,17 +75,6 @@ export default function DiaryEntriesScreen() {
   const { diaries, updateDiary, isUpdating } = useDiaries();
   const currentDiary = diaries.find((diary) => diary.id === selectedDiaryId) ?? null;
   const diaryName = currentDiary?.name || (Array.isArray(params.title) ? params.title[0] : params.title)?.trim();
-  const transitionColor = Array.isArray(params.color) ? params.color[0] : params.color;
-  const transitionStyle = Array.isArray(params.style) ? params.style[0] : params.style;
-  const transitionSource = useMemo(() => {
-    const readNumber = (value?: string | string[]) => Number(Array.isArray(value) ? value[0] : value);
-    const x = readNumber(params.transitionX);
-    const y = readNumber(params.transitionY);
-    const width = readNumber(params.transitionWidth);
-    const height = readNumber(params.transitionHeight);
-    if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) return null;
-    return { x, y, width, height };
-  }, [params.transitionHeight, params.transitionWidth, params.transitionX, params.transitionY]);
   const responsive = useResponsive();
   const { toast } = useToast();
   const handleStartCapturing = () => {
@@ -94,17 +100,18 @@ export default function DiaryEntriesScreen() {
     loadMore,
   } = useUserEntries(selectedFriendId, selectedDiaryId);
   const { selectedEntryId, popupType, isPopupVisible, hidePopup } = usePopupParams();
-  const reportedPostIdSet = new Set(reportedPostIds);
+  const reportedPostIdSet = useMemo(() => new Set(reportedPostIds), [reportedPostIds]);
   const [blockedUserIds, setBlockedUserIds] = useState<Set<string>>(new Set());
-  const filteredEntriesByDate: Record<string, EntryWithProfile[]> = Object.fromEntries(
+  const filteredEntriesByDate: Record<string, EntryWithProfile[]> = useMemo(() => Object.fromEntries(
     Object.entries(entriesByDate || {}).map(([date, dateEntries]) => {
       const visibleDateEntries = (dateEntries as EntryWithProfile[])
         .filter((entry) => !reportedPostIdSet.has(entry.id))
         .filter((entry) => !blockedUserIds.has(entry.user_id));
       return [date, visibleDateEntries];
     }).filter(([, dateEntries]) => dateEntries.length > 0)
-  ) as Record<string, EntryWithProfile[]>;
+  ) as Record<string, EntryWithProfile[]>, [entriesByDate, reportedPostIdSet, blockedUserIds]);
   const visibleEntriesCount = Object.values(filteredEntriesByDate).reduce((count, dateEntries) => count + dateEntries.length, 0);
+  const listEntries = useMemo(() => Object.entries(filteredEntriesByDate).flatMap(([date, dateEntries]) => dateEntries.map((entry, index) => ({ date, entry, first: index === 0 }))), [filteredEntriesByDate]);
 
   const [selectedMusic, setSelectedMusic] = useState<MusicTag | null>(null);
   const [isMusicPlayerVisible, setIsMusicPlayerVisible] = useState(false);
@@ -114,8 +121,7 @@ export default function DiaryEntriesScreen() {
   const [headerHeight, setHeaderHeight] = useState(verticalScale(110));
 
   const musicPlayerCleanupTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const openingTransitionPlayedRef = useRef(false);
-  const flashListRef = useRef<FlashListRef<string>>(null);
+  const flashListRef = useRef<FlashListRef<(typeof listEntries)[number]>>(null);
 
   const handleMusicPress = (music: MusicTag) => {
     if (musicPlayerCleanupTimeoutRef.current) {
@@ -156,17 +162,13 @@ export default function DiaryEntriesScreen() {
     const visibleEntryIds: string[] = [];
 
     viewableItems.forEach(item => {
-      const dateKey = item.item;
-      const dateEntries = filteredEntriesByDate[dateKey] || [];
-      dateEntries.forEach((entry: any) => {
-        if (!unseenEntryIds.has(entry.id)) return;
-        visibleEntryIds.push(entry.id);
-      });
+      const entry = item.item.entry as EntryWithProfile;
+      if (unseenEntryIds.has(entry.id)) visibleEntryIds.push(entry.id);
     });
 
     if (!visibleEntryIds.length) return;
     markEntriesAsSeen(visibleEntryIds);
-  }, [filteredEntriesByDate, unseenEntryIds, markEntriesAsSeen]);
+  }, [unseenEntryIds, markEntriesAsSeen]);
 
   const scrollToTop = () => {
     flashListRef.current?.scrollToOffset({ offset: 0, animated: true });
@@ -346,15 +348,6 @@ export default function DiaryEntriesScreen() {
     );
   };
 
-  const openingTransition = (
-    <DiaryOpeningTransition
-      color={transitionColor || '#F59E0B'}
-      diaryStyle={transitionStyle}
-      source={transitionSource}
-      playedRef={openingTransitionPlayedRef}
-    />
-  );
-
   const renderHeader = (showFilter: boolean) => (
     <View
       style={styles.header}
@@ -456,7 +449,6 @@ export default function DiaryEntriesScreen() {
             <Text style={styles.captureButtonText}>Start Capturing</Text>
           </TouchableOpacity>
         </View>
-        {openingTransition}
       </View>
     );
   }
@@ -470,7 +462,7 @@ export default function DiaryEntriesScreen() {
         <View style={styles.content}>
           <FlashList
             ref={flashListRef}
-            data={Object.keys(filteredEntriesByDate)}
+            data={listEntries}
             contentContainerStyle={{
               ...styles.contentContainer,
               paddingTop: Math.max(0, headerHeight - verticalScale(16)),
@@ -481,7 +473,8 @@ export default function DiaryEntriesScreen() {
                 width: '100%',
               }),
             }}
-            keyExtractor={(item) => item}
+            keyExtractor={(item) => item.entry.id}
+            getItemType={() => 'entry'}
             scrollEnabled={!isMusicPlayerVisible}
             viewabilityConfig={viewabilityConfig}
             onViewableItemsChanged={onViewableItemsChanged}
@@ -504,33 +497,21 @@ export default function DiaryEntriesScreen() {
               )
             )}
             renderItem={({ item }) => {
-              const dateEntries = filteredEntriesByDate[item];
-              if (!dateEntries || dateEntries.length === 0) {
-                return null;
-              }
-
-              const [year, month, day] = item.split('-').map(Number);
+              const [year, month, day] = item.date.split('-').map(Number);
               const entriesDate = new Date(year, month - 1, day);
               if (isNaN(entriesDate.getTime())) return null;
 
               return (
                 <View>
-                  <View style={styles.listHeader}>
+                  {item.first && <View style={styles.listHeader}>
                     <DateContainer date={entriesDate} />
-                  </View>
-                  {dateEntries.map((entry) => {
-                    if (!entry?.id) return null;
-
-                    return (
+                  </View>}
                       <VaultEntryCard
-                        entry={entry as EntryWithProfile}
-                        key={entry.id}
+                        entry={item.entry}
                         onRetry={retryEntry}
                         onMusicPress={handleMusicPress}
                         onLongPress={handleEntryActions}
                       />
-                    );
-                  })}
                 </View>
               );
             }}
@@ -580,7 +561,6 @@ export default function DiaryEntriesScreen() {
           onSelect={handleFriendFilterSelect}
         />
       </Animated.View>
-      {openingTransition}
     </EntryPage>
   );
 }
