@@ -39,7 +39,7 @@ export function FriendsPreloader() {
   const { user } = useAuthContext();
   const queryClient = useQueryClient();
   const previousUserId = useRef<string | undefined>(undefined);
-  const { data } = useFriendships(user?.id);
+  const { data } = useFriendships();
 
   useEffect(() => {
     const previous = previousUserId.current;

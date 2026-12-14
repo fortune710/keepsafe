@@ -44,7 +44,7 @@ export function useFriends(userId?: string): UseFriendsResult {
   const queryClient = useQueryClient();
   const { profile } = useAuthContext();
 
-  const { data: friendships = [], cachedData: cachedFriendships = [], isLoading, error, refetch } = useFriendships(userId);
+  const { data: friendships = [], cachedData: cachedFriendships = [], isLoading, error, refetch } = useFriendships();
 
   const friends = friendships.filter(f => f.status === FRIENDSHIP_STATUS.ACCEPTED);
   const pendingRequests = friendships.filter(f =>
