@@ -30,3 +30,17 @@ test('retains old snapshots while reporting when profile data is stale', async (
   await deviceStorage.clearFriends('freshness');
   jest.useRealTimers();
 });
+
+test('returns data and freshness from the same snapshot when a write races hydration', async () => {
+  const old = [{ id: 'old' }] as any;
+  const newer = [{ id: 'new' }] as any;
+  await deviceStorage.setFriends('race', old);
+  let complete!: (value: any) => void;
+  const spy = jest.spyOn(deviceStorage, 'getFriends').mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }));
+  const pending = deviceStorage.getFriendsSnapshot('race');
+  await deviceStorage.setFriends('race', newer);
+  complete(old);
+  expect(await pending).toEqual({ friends: newer, isFresh: true });
+  spy.mockRestore();
+  await deviceStorage.clearFriends('race');
+});

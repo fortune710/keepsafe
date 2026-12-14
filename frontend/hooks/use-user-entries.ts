@@ -472,6 +472,7 @@ export function useUserEntries(friendId?: string, diaryId?: string): UseUserEntr
     }
 
     logger.info(`Setting up realtime subscription for user: ${userId}`);
+    const pendingProfiles = new Map<string, Set<{ cancelled: boolean }>>();
 
     // Subscribe to entries table changes
     const channel = supabase
@@ -487,6 +488,7 @@ export function useUserEntries(friendId?: string, diaryId?: string): UseUserEntr
           try {
             if (payload.eventType === 'DELETE') {
               const oldEntry = payload.old as any;
+              pendingProfiles.get(oldEntry.id)?.forEach(ticket => { ticket.cancelled = true; });
               queryClient.setQueryData<InfiniteData<EntryWithProfile[]>>(
                 getUserEntriesQueryKey(userId, friendId, diaryId),
                 (oldData) => {
@@ -520,20 +522,29 @@ export function useUserEntries(friendId?: string, diaryId?: string): UseUserEntr
 
             // Get profile
             let ownerProfile: any;
-            if (isOwnEntry) {
-              // Try to get own profile from device storage first, fallback to Supabase
-              const profile = await deviceStorage.getItem<any>(`profile_${userId}`);
-              if (profile) {
-                ownerProfile = profile;
+            const ticket = { cancelled: false };
+            const pending = pendingProfiles.get(entryData.id) ?? new Set();
+            pending.add(ticket);
+            pendingProfiles.set(entryData.id, pending);
+            try {
+              if (isOwnEntry) {
+                // Try to get own profile from device storage first, fallback to Supabase
+                const profile = await deviceStorage.getItem<any>(`profile_${userId}`);
+                if (profile) {
+                  ownerProfile = profile;
+                } else {
+                  const { data: serverProfile } = await supabase.from(TABLES.PROFILES).select('*').eq('id', userId).single();
+                  ownerProfile = serverProfile;
+                }
               } else {
-                const { data: serverProfile } = await supabase.from(TABLES.PROFILES).select('*').eq('id', userId).single();
-                ownerProfile = serverProfile;
+                ownerProfile = await getEntryOwnerProfile(entryData.user_id, userId);
               }
-            } else {
-              ownerProfile = await getEntryOwnerProfile(entryData.user_id, userId);
+            } finally {
+              pending.delete(ticket);
+              if (!pending.size) pendingProfiles.delete(entryData.id);
             }
 
-            if (!ownerProfile) return;
+            if (ticket.cancelled || !ownerProfile) return;
 
             const typedEntry: EntryWithProfile = {
               ...entryData,

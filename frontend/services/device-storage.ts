@@ -150,9 +150,9 @@ class DeviceStorage {
 
   async getFriendsSnapshot(userId: string): Promise<{ friends: FriendWithProfile[] | null; isFresh: boolean }> {
     const key = `friends_${userId}`;
-    const friends = await this.getFriends(userId);
-    const timestamp = this.memoryCache.get(key)?.timestamp;
-    return { friends, isFresh: !!friends && typeof timestamp === 'number' && Date.now() - timestamp < 60 * 60 * 1000 };
+    await this.getFriends(userId);
+    const item = this.memoryCache.get(key) as StorageItem<FriendWithProfile[]> | undefined;
+    return { friends: item?.data ?? null, isFresh: !!item && typeof item.timestamp === 'number' && Date.now() - item.timestamp < 60 * 60 * 1000 };
   }
 
   async setEntries(userId: string, entries: any[]): Promise<void> {
