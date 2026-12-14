@@ -8,6 +8,7 @@ const MIN_TEXT_HEIGHT = 24;
 const MAX_TEXT_HEIGHT = 120;
 const COMPOSER_HEIGHT = 52;
 const TRANSITION_DURATION = 180;
+const WIDTH_TRANSITION_DURATION = 90;
 
 interface SearchComposerProps {
   value: string;
@@ -31,7 +32,7 @@ export function SearchComposer({ value, onChangeText, onSubmit, isLoading }: Sea
   useEffect(() => {
     const duration = reduceMotion ? 0 : TRANSITION_DURATION;
     const targetTextHeight = Math.max(MIN_TEXT_HEIGHT, Math.min(contentHeight, MAX_TEXT_HEIGHT));
-    inset.value = withTiming(focused ? 0 : 20, { duration });
+    inset.value = withTiming(focused ? 0 : 20, { duration: reduceMotion ? 0 : WIDTH_TRANSITION_DURATION });
     height.value = withTiming(expanded ? targetTextHeight + 60 : COMPOSER_HEIGHT, { duration });
     radius.value = withTiming(expanded ? 20 : COMPOSER_HEIGHT / 2, { duration });
     inputHeight.value = withTiming(targetTextHeight, { duration });
