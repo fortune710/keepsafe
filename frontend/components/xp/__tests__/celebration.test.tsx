@@ -26,7 +26,7 @@ jest.mock('@/hooks/use-xp-progress', () => ({
     acknowledge: { mutate: mockAcknowledge },
   }),
 }));
-jest.mock('expo-haptics', () => ({ notificationAsync: jest.fn(), NotificationFeedbackType: { Success: 'success' } }));
+jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), ImpactFeedbackStyle: { Heavy: 'heavy' }, notificationAsync: jest.fn(), NotificationFeedbackType: { Success: 'success' } }));
 jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
   return { SafeAreaView: View };
@@ -91,18 +91,20 @@ test('every promotion yields a larger diary with a distinct binding and palette'
   }
 });
 
-test('plays one success haptic for a milestone even when reduced motion is enabled', async () => {
+test('plays one heavy impact for a milestone even when reduced motion is enabled', async () => {
   const { AccessibilityInfo, AppState } = require('react-native');
   const Haptics = require('expo-haptics');
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
   const previousState = AppState.currentState;
   AppState.currentState = 'active';
+  Haptics.impactAsync.mockResolvedValue(undefined);
   Haptics.notificationAsync.mockResolvedValue(undefined);
   const view = render(<MilestoneCelebrationScreen />);
   await require('@testing-library/react-native').waitFor(() => {
-    expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
+    expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Heavy);
   });
   view.rerender(<MilestoneCelebrationScreen />);
-  expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);
+  expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+  expect(Haptics.notificationAsync).not.toHaveBeenCalled();
   AppState.currentState = previousState;
 });
