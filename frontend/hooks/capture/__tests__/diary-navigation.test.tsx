@@ -8,6 +8,8 @@ const mockPush = jest.fn();
 const mockCapture = { id: 'capture-1', type: 'photo', uri: 'file://photo.jpg' };
 const mockPhotoCapture = jest.fn();
 let mockIsVideoRecording = false;
+let mockPreviewLayer: any = null;
+jest.mock('@/components/capture/shared-preview-layer', () => ({ useSharedPreviewLayer: () => mockPreviewLayer }));
 jest.mock('expo-router', () => ({ router: { push: (...args: any[]) => mockPush(...args) }, useRouter: () => ({ push: mockPush }), useFocusEffect: (effect: any) => require('react').useEffect(effect, [effect]) }));
 jest.mock('expo-camera', () => ({ useMicrophonePermissions: () => [{ status: 'granted' }, jest.fn()] }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => `test-${Math.random()}` }));
@@ -16,7 +18,7 @@ jest.mock('@/providers/auth-provider', () => ({ useAuthContext: () => ({ user: {
 jest.mock('@/hooks/use-media-capture', () => ({ useMediaCapture: () => ({ uploadMedia: async () => mockCapture, stopAudioRecording: async () => mockCapture, startAudioRecording: jest.fn() }) }));
 jest.mock('@/services/media-service', () => ({ MediaService: { capturePhoto: (...args: any[]) => mockPhotoCapture(...args), createVideoCapture: async () => mockCapture } }));
 
-beforeEach(() => { mockPush.mockClear(); mockIsVideoRecording = false; mockPhotoCapture.mockReset().mockResolvedValue(mockCapture); });
+beforeEach(() => { mockPush.mockClear(); mockIsVideoRecording = false; mockPreviewLayer = null; mockPhotoCapture.mockReset().mockResolvedValue(mockCapture); });
 const cameraRef = { current: { recordAsync: jest.fn().mockResolvedValue({ uri: 'file://video.mp4' }) } } as any;
 const base = { cameraRef, isCameraReady: true, isTimeCapsule: false, updateCameraMode: jest.fn(), diaryId: 'diary-123' };
 const expectDiary = () => expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/capture/details', params: expect.objectContaining({ diary_id: 'diary-123' }) }));
@@ -58,6 +60,27 @@ test('video stop opens details before the recording file finishes', async () => 
   expect(mockPush).toHaveBeenCalledTimes(1);
   expect(mockPush.mock.calls[0][0].params.sessionId).toBeTruthy();
   await act(async () => { finish({ uri: 'file://video.mp4' }); await recording; });
+  unmount();
+  jest.useRealTimers();
+});
+test('a late release after automatic recording completion does not create a second session', async () => {
+  jest.useFakeTimers();
+  let finishRecording!: (value: { uri: string }) => void;
+  let finishPrepare!: (value: boolean) => void;
+  mockPreviewLayer = { prepare: jest.fn(() => new Promise(resolve => { finishPrepare = resolve; })) };
+  const videoRef = { current: { recordAsync: jest.fn(() => new Promise(resolve => { finishRecording = resolve; })), stopRecording: jest.fn() } } as any;
+  const { result, rerender, unmount } = renderHook(() => useVideoCapture({ ...base, cameraRef: videoRef, cameraMode: 'video', captureMode: 'camera', updateCameraReady: jest.fn() }));
+  let recording!: Promise<void>;
+  act(() => { recording = result.current.startVideo(); });
+  await act(async () => { jest.advanceTimersByTime(500); await Promise.resolve(); });
+  rerender({});
+  await act(async () => { finishRecording({ uri: 'file://video.mp4' }); await Promise.resolve(); await Promise.resolve(); });
+  await act(async () => { await result.current.stopVideo(); });
+  expect(videoRef.current.stopRecording).not.toHaveBeenCalled();
+  expect(mockPreviewLayer.prepare).toHaveBeenCalledTimes(1);
+  await act(async () => { finishPrepare(true); await recording; });
+  expect(mockPush).toHaveBeenCalledTimes(1);
+  expect(mockPush.mock.calls[0][0].params.captureId).toBe(mockCapture.id);
   unmount();
   jest.useRealTimers();
 });

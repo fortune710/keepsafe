@@ -96,13 +96,15 @@ const MediaDisplayContent = ({
 
   return (
     <Animated.View
+      pointerEvents="box-none"
       style={styles.mediaContainer}
     >
       <Animated.View pointerEvents="none" style={[styles.cameraShadow, chromeStyle]} />
-      <Animated.View style={[styles.mediaContainerInner, selectedMode === 'microphone' && styles.borderContainer, cornerStyle]}>
+      <Animated.View pointerEvents="box-none" style={[styles.mediaContainerInner, selectedMode === 'microphone' && styles.borderContainer, cornerStyle]}>
         {selectedMode === 'camera' ? (
           <>
             <CameraView
+              pointerEvents="none"
               key={`camera-view-${cameraInstance}-${cameraMode}`}
               mode={cameraMode}
               style={styles.persistentCamera}
@@ -114,7 +116,7 @@ const MediaDisplayContent = ({
             />
 
             {!isCameraReady && (
-              <View style={styles.cameraLoadingOverlay}>
+              <View pointerEvents="none" style={styles.cameraLoadingOverlay}>
                 <Text style={styles.cameraLoadingText}>
                   Initializing camera...
                 </Text>
@@ -122,7 +124,7 @@ const MediaDisplayContent = ({
             )}
 
             {isVideoRecording && (
-              <Animated.View style={[styles.cameraOverlay, chromeStyle]}>
+              <Animated.View pointerEvents="none" style={[styles.cameraOverlay, chromeStyle]}>
                 <View style={styles.videoRecordingIndicator}>
                   <View style={styles.recordingDot} />
                   <Text style={styles.videoTimerText}>
@@ -134,7 +136,7 @@ const MediaDisplayContent = ({
             )}
 
             {isCameraReady && (
-              <Animated.View style={[styles.cameraControls, chromeStyle]}>
+              <Animated.View pointerEvents="box-none" style={[styles.cameraControls, chromeStyle]}>
                 <TouchableOpacity
                   style={styles.controlButton}
                   onPress={() => setTorchOn((v) => !v)}
@@ -178,7 +180,7 @@ const MediaDisplayContent = ({
             )}
           </>
         ) : (
-          <View style={styles.audioVisualizer}>
+          <View pointerEvents="none" style={styles.audioVisualizer}>
             <AudioWaveVisualier
               isRecording={isCapturing}
               meteringLevel={meteringLevel}

@@ -107,6 +107,7 @@ export default function DetailsScreen() {
   const settleStarted = useRef(false);
   const needsSettle = useRef(false);
   const returning = useRef(false);
+  const finishReturn = useRef<(() => void) | null>(null);
   const allowRemoval = useRef(false);
   const opacity = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
@@ -114,6 +115,7 @@ export default function DetailsScreen() {
 
   useEffect(() => {
     if (!sessionError) return;
+    if (finishReturn.current) { finishReturn.current(); return; }
     layer?.reset();
     layer?.hide();
   }, [Boolean(sessionError), layer?.hide, layer?.reset]);
@@ -148,10 +150,12 @@ export default function DetailsScreen() {
       returning.current = true;
       opacity.value = withTiming(0, { duration: 350 });
       const finish = () => {
+        finishReturn.current = null;
         allowRemoval.current = true;
         layer.reset();
         navigation.dispatch(event.data.action);
       };
+      finishReturn.current = finish;
       if (!layer.animateBack(finish)) finish();
     }) as never);
     return unsubscribe;

@@ -68,6 +68,9 @@ export default function CaptureScreen() {
   const { month, hasDump, isEnabled } = useMonthlyDump();
 
   const [permission, requestPermission, getPermission] = useCameraPermissions();
+  useEffect(() => {
+    if (permission && !permission.granted) previewLayer?.setPreview(null);
+  }, [permission?.granted, previewLayer?.setPreview]);
 
   useEffect(() => {
     if (!getPermission) return;

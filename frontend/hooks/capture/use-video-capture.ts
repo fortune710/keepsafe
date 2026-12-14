@@ -174,6 +174,13 @@ export function useVideoCapture({
             }
 
             logger.debug('Video recorded:', videoResult);
+            // The native operation may finish automatically before the user releases.
+            // Mark it finished before any further await so a late release cannot start
+            // a competing session for the same recording.
+            recordingRequestedRef.current = false;
+            if (videoTimerRef.current) clearInterval(videoTimerRef.current);
+            setIsVideoRecording(false);
+            setVideoDuration(0);
 
             if (videoResult && videoResult.uri) {
                 const capture = await MediaService.createVideoCapture(videoResult.uri);
@@ -198,7 +205,6 @@ export function useVideoCapture({
                     }
                 } else if (captureSessionRef.current) { failCaptureSession(captureSessionRef.current); captureSessionRef.current = null; }
             } else if (captureSessionRef.current) { failCaptureSession(captureSessionRef.current); captureSessionRef.current = null; }
-            recordingRequestedRef.current = false;
         } catch (error: any) {
             logger.debug('startVideo error caught by outer catch:', { name: error?.name, message: error?.message, code: error?.code });
             videoStateRef.current = 'failed';

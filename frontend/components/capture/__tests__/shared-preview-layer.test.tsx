@@ -37,3 +37,13 @@ test('prepares the controls before starting the preview motion', async () => {
   act(() => { layer!.animateTo({ x: 10, y: 20, width: 100, height: 100 }, jest.fn()); });
   expect(withDelay).toHaveBeenLastCalledWith(0, expect.anything());
 });
+
+test('passes background touches through while idle and disables preview controls during transition', async () => {
+  let layer: ReturnType<typeof useSharedPreviewLayer> = null;
+  function Consumer() { layer = useSharedPreviewLayer(); return null; }
+  const screen = render(<SharedPreviewProvider><Consumer /></SharedPreviewProvider>);
+  act(() => layer!.setSource({ x: 0, y: 0, width: 300, height: 500 }));
+  expect(screen.getByTestId('shared-capture-preview').props.pointerEvents).toBe('box-none');
+  await act(async () => { await layer!.prepare(); });
+  expect(screen.getByTestId('shared-capture-preview', { includeHiddenElements: true }).props.pointerEvents).toBe('none');
+});

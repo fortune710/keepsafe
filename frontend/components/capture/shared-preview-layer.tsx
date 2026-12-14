@@ -132,7 +132,7 @@ export function SharedPreviewProvider({ children }: { children: React.ReactNode 
   return <PreviewLayerContext.Provider value={value}>
     <View ref={root} collapsable={false} style={styles.container} onLayout={() => root.current?.measureInWindow((x, y) => setOrigin({ x, y }))}>
       {children}
-      {source && <Animated.View pointerEvents={visible && interactive ? 'auto' : 'none'} accessibilityElementsHidden={!interactive} importantForAccessibility={interactive ? 'auto' : 'no-hide-descendants'} style={[styles.preview, { left: source.x - origin.x, top: source.y - origin.y, width: source.width, height: source.height }, animatedStyle]}>{preview}</Animated.View>}
+      {source && <Animated.View testID="shared-capture-preview" pointerEvents={visible && interactive ? 'box-none' : 'none'} accessibilityElementsHidden={!interactive} importantForAccessibility={interactive ? 'auto' : 'no-hide-descendants'} style={[styles.preview, { left: source.x - origin.x, top: source.y - origin.y, width: source.width, height: source.height }, animatedStyle]}>{preview}</Animated.View>}
     </View>
   </PreviewLayerContext.Provider>;
 }
