@@ -8,24 +8,25 @@ const pendingWrites = new Map<string, Promise<void>>();
 export function preloadCaptureDiaryId(userId?: string, refresh = false): Promise<string | undefined> {
   if (!userId) return Promise.resolve(undefined);
   if (!refresh && cachedDestinations.has(userId)) return cachedDestinations.get(userId)!;
-  const pending = (async () => {
+  let pending!: Promise<string | undefined>;
+  pending = (async () => {
     await pendingWrites.get(userId)?.catch(() => {});
-    return readCaptureDiaryId(userId);
+    try { return await readCaptureDiaryId(userId); }
+    catch {
+      if (cachedDestinations.get(userId) === pending) cachedDestinations.delete(userId);
+      return userId;
+    }
   })();
   cachedDestinations.set(userId, pending);
   return pending;
 }
 
 async function readCaptureDiaryId(userId: string): Promise<string | undefined> {
-  try {
-    const values = await AsyncStorage.multiGet([
-      await DeviceStorageKeys.lastUsedDiary(),
-      await DeviceStorageKeys.lastUsedDiaryUser(),
-    ]);
-    return values[1][1] === userId && values[0][1] ? values[0][1] : userId;
-  } catch {
-    return userId;
-  }
+  const values = await AsyncStorage.multiGet([
+    await DeviceStorageKeys.lastUsedDiary(),
+    await DeviceStorageKeys.lastUsedDiaryUser(),
+  ]);
+  return values[1][1] === userId && values[0][1] ? values[0][1] : userId;
 }
 
 /** Resolve the destination at navigation time, preferring an explicit diary. */
@@ -38,7 +39,8 @@ export async function resolveCaptureDiaryId(diaryId?: string, userId?: string): 
     const value = await pending;
     const write = pendingWrites.get(userId);
     if (write) await write.catch(() => {});
-    if (cachedDestinations.get(userId) === pending && !pendingWrites.has(userId)) return value;
+    const current = cachedDestinations.get(userId);
+    if ((!current || current === pending) && !pendingWrites.has(userId)) return value;
   }
 }
 

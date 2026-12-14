@@ -26,6 +26,16 @@ test('defaults to the user ID if storage cannot be read', async () => {
   spy.mockRestore();
 });
 
+test('retries a failed preload when storage becomes available', async () => {
+  const userId = 'user-retry';
+  await AsyncStorage.multiSet([[await DeviceStorageKeys.lastUsedDiary(), 'saved-diary'], [await DeviceStorageKeys.lastUsedDiaryUser(), userId]]);
+  const spy = jest.spyOn(AsyncStorage, 'multiGet').mockRejectedValueOnce(new Error('unavailable'))
+    .mockResolvedValueOnce([[await DeviceStorageKeys.lastUsedDiary(), 'saved-diary'], [await DeviceStorageKeys.lastUsedDiaryUser(), userId]]);
+  await expect(preloadCaptureDiaryId(userId, true)).resolves.toBe(userId);
+  await expect(resolveCaptureDiaryId(undefined, userId)).resolves.toBe('saved-diary');
+  spy.mockRestore();
+});
+
 test('a late preload cannot replace a newer saved destination', async () => {
   let finish!: (value: [string, string | null][]) => void;
   const spy = jest.spyOn(AsyncStorage, 'multiGet').mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
