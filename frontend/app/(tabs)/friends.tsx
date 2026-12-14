@@ -34,7 +34,7 @@ import { HeaderFade } from '@/components/ui/header-fade';
  * Refactored to use modular components and searchMode state.
  */
 export default function FriendsScreen() {
-  const { profile } = useAuthContext();
+  const { user } = useAuthContext();
   const { refresh } = useLocalSearchParams();
   const { toast: showToast } = useToast();
   const initialReduceMotion = useReducedMotion();
@@ -58,6 +58,7 @@ export default function FriendsScreen() {
 
   const {
     friends,
+    cachedFriendships = [],
     pendingRequests,
     isLoading,
     error,
@@ -68,7 +69,7 @@ export default function FriendsScreen() {
     refetch,
     refreshFriends,
     sendFriendRequest: sendFriendRequestAction,
-  } = useFriends(profile?.id);
+  } = useFriends(user?.id);
 
 
   const { suggestedFriends } = useSuggestedFriends();
@@ -194,6 +195,7 @@ export default function FriendsScreen() {
     email: friendship.friend_profile?.email || '',
     username: friendship.friend_profile?.username || "",
     avatar: friendship.friend_profile?.avatar_url || getDefaultAvatarUrl(friendship.friend_profile?.full_name || 'U'),
+    previousAvatar: cachedFriendships.find(cached => cached.id === friendship.id)?.friend_profile?.avatar_url ?? undefined,
     status: friendship.status,
     connectedAt: friendship.status === 'accepted' ? new Date(friendship.updated_at) : undefined,
     invitedAt: friendship.status === 'pending' ? new Date(friendship.created_at) : undefined,

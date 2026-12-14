@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { TABLES, FRIENDSHIP_STATUS } from '@/constants/supabase';
 import { Database } from '@/types/database';
@@ -9,6 +9,7 @@ import { useAuthContext } from '@/providers/auth-provider';
 import { posthog } from '@/constants/posthog';
 import { FriendWithProfile } from '@/types/friends';
 import { logger } from '@/lib/logger';
+import { useFriendships } from '@/hooks/use-friendships';
 
 
 
@@ -16,6 +17,7 @@ import { logger } from '@/lib/logger';
 
 interface UseFriendsResult {
   friends: FriendWithProfile[];
+  cachedFriendships: FriendWithProfile[];
   pendingRequests: FriendWithProfile[];
   blockedFriends: FriendWithProfile[];
   isLoading: boolean;
@@ -42,18 +44,7 @@ export function useFriends(userId?: string): UseFriendsResult {
   const queryClient = useQueryClient();
   const { profile } = useAuthContext();
 
-  const {
-    data: friendships = [],
-    isLoading,
-    error,
-    refetch,
-  } = useQuery({
-    queryKey: ['friendships', userId],
-    queryFn: async () => {
-      return await FriendService.getFriends(userId!);
-    },
-    enabled: !!userId,
-  });
+  const { data: friendships = [], cachedData: cachedFriendships = [], isLoading, error, refetch } = useFriendships(userId);
 
   const friends = friendships.filter(f => f.status === FRIENDSHIP_STATUS.ACCEPTED);
   const pendingRequests = friendships.filter(f =>
@@ -82,10 +73,12 @@ export function useFriends(userId?: string): UseFriendsResult {
       return await FriendService.sendFriendRequest(userId!, friendId);
     },
     onSuccess: async () => {
-      // Clear cached friends to force refresh
+      // Cancel older reads before clearing the saved snapshot.
+      await queryClient.cancelQueries({ queryKey: ['friendships', userId] });
       if (userId) {
-        deviceStorage.removeItem(`friends_${userId}`);
+        await deviceStorage.clearFriends(userId).catch(error => logger.warn('Failed to clear cached friends:', error));
       }
+      queryClient.removeQueries({ queryKey: ['friendships-storage', userId] });
       queryClient.invalidateQueries({ queryKey: ['friendships', userId] });
     },
   });
@@ -113,10 +106,12 @@ export function useFriends(userId?: string): UseFriendsResult {
       return { id, status };
     },
     onSuccess: async () => {
-      // Clear cached friends to force refresh
+      // Cancel older reads before clearing the saved snapshot.
+      await queryClient.cancelQueries({ queryKey: ['friendships', userId] });
       if (userId) {
-        await deviceStorage.removeItem(`friends_${userId}`);
+        await deviceStorage.clearFriends(userId).catch(error => logger.warn('Failed to clear cached friends:', error));
       }
+      queryClient.removeQueries({ queryKey: ['friendships-storage', userId] });
       queryClient.invalidateQueries({ queryKey: ['friendships', userId] });
     },
   });
@@ -126,10 +121,12 @@ export function useFriends(userId?: string): UseFriendsResult {
       return await FriendService.removeFriend(id);
     },
     onSuccess: async () => {
-      // Clear cached friends to force refresh
+      // Cancel older reads before clearing the saved snapshot.
+      await queryClient.cancelQueries({ queryKey: ['friendships', userId] });
       if (userId) {
-        await deviceStorage.removeItem(`friends_${userId}`);
+        await deviceStorage.clearFriends(userId).catch(error => logger.warn('Failed to clear cached friends:', error));
       }
+      queryClient.removeQueries({ queryKey: ['friendships-storage', userId] });
       queryClient.invalidateQueries({ queryKey: ['friendships', userId] });
     },
   });
@@ -281,6 +278,7 @@ export function useFriends(userId?: string): UseFriendsResult {
 
   return {
     friends,
+    cachedFriendships,
     pendingRequests,
     blockedFriends,
     isLoading,

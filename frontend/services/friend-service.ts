@@ -5,7 +5,6 @@ import { ContactsService } from './contacts-service';
 import { supabase } from '@/lib/supabase';
 import { FRIENDSHIP_STATUS, TABLES } from '@/constants/supabase';
 import { Database } from '@/types/database';
-import { deviceStorage } from './device-storage';
 import { generateDeepLinkUrl, generateInviteCode } from '@/lib/utils';
 import { logger } from '@/lib/logger';
 
@@ -170,18 +169,8 @@ export class FriendService {
 
       })
 
-      if (!data) return [];
-
-      if (error) {
-        throw new Error(error.message);
-      }
-
-      // Cache the friends data
-      if (data) {
-        await deviceStorage.setFriends(userId, friends);
-      }
-
-      return friends as FriendWithProfile[];
+      if (error) throw new Error(error.message);
+      return (friends ?? []) as FriendWithProfile[];
 
     } catch (error) {
       logger.error('Failed to get friends:', error);

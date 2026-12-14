@@ -1,0 +1,22 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { deviceStorage } from '../device-storage';
+
+const snapshot = [{ id: 'friendship' }] as any;
+
+test('keeps account snapshots without an expiry and clears only the signed-out account', async () => {
+  await deviceStorage.setFriends('storage-a', snapshot);
+  await deviceStorage.setFriends('storage-b', snapshot);
+  const raw = await AsyncStorage.getItem('friends_storage-a');
+  expect(JSON.parse(raw!).expiresAt).toBeUndefined();
+  await deviceStorage.clearFriends('storage-a');
+  expect(await deviceStorage.getFriends('storage-a')).toBeNull();
+  expect(await deviceStorage.getFriends('storage-b')).toEqual(snapshot);
+  await deviceStorage.clearFriends('storage-b');
+});
+
+test('does not write a cancelled friendship response', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  await deviceStorage.setFriends('cancelled', snapshot, controller.signal);
+  expect(await deviceStorage.getFriends('cancelled')).toBeNull();
+});

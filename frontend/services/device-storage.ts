@@ -133,8 +133,15 @@ class DeviceStorage {
   }
 
   // Specific storage methods for app data
-  async setFriends(userId: string, friends: any[]): Promise<void> {
-    await this.setItem(`friends_${userId}`, friends, 60); // Cache for 1 hour
+  async setFriends(userId: string, friends: FriendWithProfile[], signal?: AbortSignal): Promise<void> {
+    await this.withLock(async () => {
+      if (signal?.aborted) return;
+      await this.setItem(`friends_${userId}`, friends);
+    });
+  }
+
+  async clearFriends(userId: string): Promise<void> {
+    await this.withLock(() => this.removeItem(`friends_${userId}`));
   }
 
   async getFriends(userId: string): Promise<FriendWithProfile[] | null> {
