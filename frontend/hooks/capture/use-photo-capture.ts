@@ -5,7 +5,8 @@ import { useRouter } from "expo-router";
 import { RefObject, useRef, useEffect } from "react";
 import { Alert } from "react-native";
 import { useAuthContext } from '@/providers/auth-provider';
-import { resolveCaptureDiaryId } from '@/lib/last-used-diary';
+import { completeCaptureSession, failCaptureSession, startCaptureSession } from '@/lib/capture-session';
+import { useSharedPreviewLayer } from '@/components/capture/shared-preview-layer';
 
 interface VideoCaptureParams {
     cameraRef: RefObject<CameraView | null>;
@@ -56,8 +57,10 @@ export function usePhotoCapture({
     diaryId,
 }: VideoCaptureParams) {
     const router = useRouter();
+    const previewLayer = useSharedPreviewLayer();
     const { user } = useAuthContext();
     const isCameraReadyRef = useRef(isCameraReady);
+    const capturePendingRef = useRef(false);
 
     // Sync ref with prop
     useEffect(() => {
@@ -66,6 +69,9 @@ export function usePhotoCapture({
 
     // FIXED: Proper photo capture
     const takePicture = async () => {
+        if (capturePendingRef.current) return;
+        capturePendingRef.current = true;
+        let sessionId: string | undefined;
         try {
             logger.debug('Taking picture...');
 
@@ -87,27 +93,23 @@ export function usePhotoCapture({
 
             logger.debug('Camera ready, taking picture...');
 
-            // Process the photo using your MediaService
-            const capture = await MediaService.capturePhoto(cameraRef);
+            if (previewLayer && !await previewLayer.prepare()) return;
 
-            if (capture) {
-                router.push({
-                    pathname: '/capture/details',
-                    params: {
-                        captureId: capture.id,
-                        type: capture.type,
-                        uri: encodeURIComponent(capture.uri),
-                        facing: facing,
-                        timeCapsule: isTimeCapsule ? 'true' : undefined,
-                        diary_id: await resolveCaptureDiaryId(diaryId, user?.id),
-                    }
-                });
-            }
+            // Process the photo using your MediaService
+            sessionId = startCaptureSession('photo', user?.id, diaryId);
+            const pendingCapture = MediaService.capturePhoto(cameraRef);
+            router.push({ pathname: '/capture/details', params: { sessionId, type: 'photo', timeCapsule: isTimeCapsule ? 'true' : undefined, diary_id: diaryId } });
+            const capture = await pendingCapture;
+            if (!capture) throw new Error('No photo was captured');
+            completeCaptureSession(sessionId, { ...capture, metadata: { ...capture.metadata, facing } });
 
 
         } catch (error: any) {
             logger.error('Photo capture failed:', error);
-            Alert.alert('Error', `Failed to take picture: ${error.message}`);
+            if (sessionId) failCaptureSession(sessionId);
+            else { previewLayer?.reset(); Alert.alert('Error', `Failed to take picture: ${error.message}`); }
+        } finally {
+            capturePendingRef.current = false;
         }
     };
 

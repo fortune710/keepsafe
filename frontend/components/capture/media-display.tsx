@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -6,12 +6,13 @@ import {
   StyleSheet,
   Dimensions,
 } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { CameraView, CameraType } from 'expo-camera';
 import { Zap, ZapOff, SwitchCamera } from 'lucide-react-native';
-import { verticalScale } from 'react-native-size-matters';
+import { scale, verticalScale } from 'react-native-size-matters';
 import { Colors } from '@/lib/constants';
 import AudioWaveVisualier from '@/components/audio/audio-wave-visualier';
+import { useSharedPreviewLayer } from '@/components/capture/shared-preview-layer';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -42,7 +43,24 @@ interface MediaDisplayProps {
   toggleCameraFacing: () => void;
 }
 
-export const MediaDisplay = ({
+export const MediaDisplay = (props: MediaDisplayProps) => {
+  const layer = useSharedPreviewLayer();
+  const placeholder = useRef<View>(null);
+  const setPreview = layer?.setPreview;
+  const setSource = layer?.setSource;
+
+  useEffect(() => {
+    if (!setPreview) return;
+    setPreview(<MediaDisplayContent {...props} />);
+  }, [setPreview, props.selectedMode, props.cameraInstance, props.cameraMode, props.facing, props.cameraRef, props.onCameraReady, props.isCameraReady, props.isVideoRecording, props.videoDuration, props.isCapturing, props.recordingDuration, props.meteringLevel, props.toggleCameraFacing]);
+
+  if (!layer) return <MediaDisplayContent {...props} />;
+  return <View ref={placeholder} collapsable={false} style={[styles.mediaContainer, styles.placeholder]} onLayout={() => {
+    placeholder.current?.measureInWindow((x, y, width, height) => setSource?.({ x, y, width, height }));
+  }} />;
+};
+
+const MediaDisplayContent = ({
   selectedMode,
   cameraInstance,
   cameraMode,
@@ -59,15 +77,29 @@ export const MediaDisplay = ({
 }: MediaDisplayProps) => {
   const [torchOn, setTorchOn] = useState(false);
   const [zoomLevel, setZoomLevel] = useState<ZoomLevel>('1');
+  const layer = useSharedPreviewLayer();
+  const defaultChromeOpacity = useSharedValue(1);
+  const defaultProgress = useSharedValue(0);
+  const defaultScaleX = useSharedValue(1);
+  const chromeOpacity = layer?.chromeOpacity ?? defaultChromeOpacity;
+  const progress = layer?.progress ?? defaultProgress;
+  const targetScaleX = layer?.scaleX ?? defaultScaleX;
+  const chromeStyle = useAnimatedStyle(() => ({ opacity: chromeOpacity.value }));
+  const imageRadius = scale(6);
+  const cornerStyle = useAnimatedStyle(() => {
+    const amount = progress.value;
+    const currentScale = 1 + (targetScaleX.value - 1) * amount;
+    const top = imageRadius * amount / currentScale;
+    const bottom = (32 * (1 - amount) + imageRadius * amount) / currentScale;
+    return { borderTopLeftRadius: top, borderTopRightRadius: top, borderBottomLeftRadius: bottom, borderBottomRightRadius: bottom };
+  });
 
   return (
     <Animated.View
-      style={[
-        styles.mediaContainer,
-        selectedMode === 'microphone' && styles.borderContainer,
-      ]}
+      style={styles.mediaContainer}
     >
-      <View style={[styles.mediaContainerInner, selectedMode === 'microphone' && styles.audioContainerInner]}>
+      <Animated.View pointerEvents="none" style={[styles.cameraShadow, chromeStyle]} />
+      <Animated.View style={[styles.mediaContainerInner, selectedMode === 'microphone' && styles.borderContainer, cornerStyle]}>
         {selectedMode === 'camera' ? (
           <>
             <CameraView
@@ -90,7 +122,7 @@ export const MediaDisplay = ({
             )}
 
             {isVideoRecording && (
-              <View style={styles.cameraOverlay}>
+              <Animated.View style={[styles.cameraOverlay, chromeStyle]}>
                 <View style={styles.videoRecordingIndicator}>
                   <View style={styles.recordingDot} />
                   <Text style={styles.videoTimerText}>
@@ -98,11 +130,11 @@ export const MediaDisplay = ({
                     {(videoDuration % 60).toString().padStart(2, '0')}
                   </Text>
                 </View>
-              </View>
+              </Animated.View>
             )}
 
             {isCameraReady && (
-              <View style={styles.cameraControls}>
+              <Animated.View style={[styles.cameraControls, chromeStyle]}>
                 <TouchableOpacity
                   style={styles.controlButton}
                   onPress={() => setTorchOn((v) => !v)}
@@ -142,7 +174,7 @@ export const MediaDisplay = ({
                 >
                   <SwitchCamera color="white" size={20} />
                 </TouchableOpacity>
-              </View>
+              </Animated.View>
             )}
           </>
         ) : (
@@ -162,7 +194,7 @@ export const MediaDisplay = ({
             )}
           </View>
         )}
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 };
@@ -172,8 +204,15 @@ const styles = StyleSheet.create({
     height: SCREEN_HEIGHT * 0.63,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
-    backgroundColor: '#000',
+    backgroundColor: 'transparent',
     position: 'relative',
+  },
+  placeholder: { backgroundColor: 'transparent' },
+  cameraShadow: {
+    ...StyleSheet.absoluteFill,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+    backgroundColor: '#000',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
@@ -182,6 +221,7 @@ const styles = StyleSheet.create({
   },
   mediaContainerInner: {
     flex: 1,
+    backgroundColor: '#000',
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
     overflow: 'hidden',
@@ -190,10 +230,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     backgroundColor: '#F8FAFC',
-  },
-  audioContainerInner: {
-    borderBottomLeftRadius: 31,
-    borderBottomRightRadius: 31,
   },
   persistentCamera: {
     flex: 1,

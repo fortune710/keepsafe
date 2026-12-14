@@ -9,6 +9,7 @@ import { resolveCaptureDiaryId } from '@/lib/last-used-diary';
 import { AppState } from 'react-native';
 import type { MediaCapture } from '@/types/media';
 import * as FileSystem from 'expo-file-system/legacy';
+import { useSharedPreviewLayer } from '@/components/capture/shared-preview-layer';
 
 interface AudioCaptureParams {
     cameraRef: RefObject<CameraView | null>;
@@ -25,6 +26,7 @@ export function useAudioCapture({
 }: AudioCaptureParams) {
     const { isCapturing, isVideoRecording, setIsVideoRecording } = useCaptureContext();
     const { user } = useAuthContext();
+    const previewLayer = useSharedPreviewLayer();
     const pendingCapture = useRef<MediaCapture | null>(null);
     const mounted = useRef(true);
     const focused = useRef(true);
@@ -57,8 +59,10 @@ export function useAudioCapture({
 
     openPreviewRef.current = async (capture) => {
         const resolvedDiaryId = await resolveCaptureDiaryId(diaryId, user?.id);
+        if (previewLayer && !await previewLayer.prepare()) return;
             router.push({ pathname: '/capture/details', params: {
                 captureId: capture.id, type: capture.type, uri: encodeURIComponent(capture.uri),
+                previewTransition: 'true',
                 duration: capture.duration?.toString() || '0',
                 timeCapsule: isTimeCapsule ? 'true' : undefined, diary_id: resolvedDiaryId,
             } });

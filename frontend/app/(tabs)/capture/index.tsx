@@ -29,6 +29,8 @@ import { useCameraControl } from '@/hooks/capture/use-camera-control';
 import { useMediaUpload } from '@/hooks/capture/use-media-upload';
 import { useAudioCapture } from '@/hooks/capture/use-audio-capture';
 import { useCaptureContext } from '@/providers/capture-provider';
+import { useAuthContext } from '@/providers/auth-provider';
+import { preloadCaptureDiaryId } from '@/lib/last-used-diary';
 
 // Refactored Components
 import {
@@ -36,12 +38,18 @@ import {
   type CaptureUIMode,
 } from '@/components/capture/capture-mode-selector';
 import { MediaDisplay } from '@/components/capture/media-display';
+import { useSharedPreviewLayer } from '@/components/capture/shared-preview-layer';
 import { CaptureActions } from '@/components/capture/capture-actions';
 import MonthlyDumpBanner from '@/components/monthly-dumps/monthly-dump-banner';
 import { useMonthlyDump } from '@/hooks/use-monthly-dump';
 import { Image } from 'expo-image';
 
 export default function CaptureScreen() {
+  const { user } = useAuthContext();
+  const previewLayer = useSharedPreviewLayer();
+  const defaultChromeOpacity = useSharedValue(1);
+  const chromeOpacity = previewLayer?.chromeOpacity ?? defaultChromeOpacity;
+  const captureControlsStyle = useAnimatedStyle(() => ({ opacity: chromeOpacity.value }));
   const RECAP_CLOSE_DURATION_MS = 620;
   const RECAP_CHIP_REVEAL_EARLY_MS = 140;
 
@@ -75,6 +83,8 @@ export default function CaptureScreen() {
   const [cameraMode, setCameraMode] = useState<'picture' | 'video'>('picture');
 
   const { unlockSave, isSaveLocked } = useSaveLock();
+  const unlockSaveRef = useRef(unlockSave);
+  unlockSaveRef.current = unlockSave;
   const { setPendingLocationAttachment } = useCaptureContext();
   const { showPhoneSheet, setShowPhoneSheet } = useManagePhoneSheet();
 
@@ -124,9 +134,10 @@ export default function CaptureScreen() {
   useVaultPreloader();
   useFocusEffect(
     useCallback(() => {
-      unlockSave();
+      unlockSaveRef.current();
+      void preloadCaptureDiaryId(user?.id, true);
       logger.info('isSaveLocked', isSaveLocked);
-    }, []),
+    }, [user?.id]),
   );
 
   const { isCapturing, recordingDuration, meteringLevel } =
@@ -272,7 +283,7 @@ export default function CaptureScreen() {
         edges={['left', 'right', 'bottom']}
       >
         <View style={{ flex: 1 }}>
-          <View style={styles.headerSection}>
+          <Animated.View pointerEvents={previewLayer?.transitioning ? 'none' : 'box-none'} style={[styles.headerSection, captureControlsStyle]}>
             {canShowRecap && !isRecapExpanded && isRecapChipReady && (
               <TouchableOpacity
                 style={[styles.recapChip, { top: insets.top + verticalScale(8) }]}
@@ -303,7 +314,7 @@ export default function CaptureScreen() {
                 animationProgress={recapBannerProgress}
               />
             </Animated.View>
-          </View>
+          </Animated.View>
 
           <MediaDisplay
             selectedMode={selectedMode}
@@ -321,9 +332,13 @@ export default function CaptureScreen() {
             toggleCameraFacing={toggleCameraFacing}
           />
 
-          <View
+          <Animated.View
+            pointerEvents={previewLayer?.transitioning ? 'none' : 'auto'}
+            accessibilityElementsHidden={previewLayer?.transitioning}
+            importantForAccessibility={previewLayer?.transitioning ? 'no-hide-descendants' : 'auto'}
             style={[
               styles.content,
+              captureControlsStyle,
               {
                 maxWidth: responsive.maxContentWidth,
               },
@@ -347,7 +362,7 @@ export default function CaptureScreen() {
               pendingVideoStartRef={pendingVideoStartRef}
               minTouchTarget={responsive.minTouchTarget}
             />
-          </View>
+          </Animated.View>
         </View>
       </SafeAreaView>
 
