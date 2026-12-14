@@ -37,12 +37,12 @@ interface UseFriendsResult {
 /**
  * Custom hook to manage friends, friend requests, and blocking.
  * 
- * @param userId - The ID of the current user.
  * @returns An object containing friends lists, status checks, and friendship actions.
  */
-export function useFriends(userId?: string): UseFriendsResult {
+export function useFriends(_legacyUserId?: string): UseFriendsResult {
   const queryClient = useQueryClient();
-  const { profile } = useAuthContext();
+  const { user } = useAuthContext();
+  const userId = user?.id;
 
   const { data: friendships = [], cachedData: cachedFriendships = [], isLoading, error, refetch } = useFriendships();
 
@@ -226,7 +226,7 @@ export function useFriends(userId?: string): UseFriendsResult {
   }, [deleteFriendshipMutation]);
 
   const prefetchSuggestedFriends = useCallback(async () => {
-    if (!profile?.id) {
+    if (!userId) {
       return {
         success: false,
         error: 'Profile ID is required'
@@ -239,11 +239,11 @@ export function useFriends(userId?: string): UseFriendsResult {
         queryFn: async () => {
           // Always fetch fresh data from API
           const contacts = await FriendService.getSuggestedFriendsFromContacts();
-          const filteredContacts = contacts.filter(contact => contact.id !== profile.id);
+          const filteredContacts = contacts.filter(contact => contact.id !== userId);
 
           // Sync device storage after successful fetch (consistent with useSuggestedFriends)
           try {
-            await deviceStorage.setSuggestedFriends(profile.id, filteredContacts);
+            await deviceStorage.setSuggestedFriends(userId, filteredContacts);
           } catch (storageError) {
             logger.warn('Failed to sync suggested friends to device storage during prefetch:', storageError);
             // Don't throw - storage sync failure shouldn't break the prefetch
@@ -266,7 +266,7 @@ export function useFriends(userId?: string): UseFriendsResult {
         error: error instanceof Error ? error.message : 'Error getting suggested friends'
       }
     }
-  }, [queryClient, profile?.id])
+  }, [queryClient, userId])
 
   const refreshFriends = useCallback(async () => {
     // Refetch both suggested friends and friendships queries and await completion
