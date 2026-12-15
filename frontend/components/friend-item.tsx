@@ -12,6 +12,7 @@ export interface Friend {
   email: string;
   username: string;
   avatar: string;
+  previousAvatar?: string;
   status: 'connected' | 'pending' | 'invited' | 'blocked';
   invitedAt?: Date;
   connectedAt?: Date;
@@ -105,7 +106,7 @@ export default function FriendItem({ friend, onRemove, onPress, onAccept, onDecl
       <View
         style={styles.container}
       >
-        <FriendIdentity name={friend.name} username={friend.username} avatarUrl={friend.avatar} />
+        <FriendIdentity name={friend.name} username={friend.username} avatarUrl={friend.avatar} previousAvatarUrl={friend.previousAvatar} />
 
         {friend.status === 'pending' ? (
           <View style={styles.pendingActions}>

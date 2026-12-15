@@ -19,6 +19,7 @@ interface DiaryOpeningTransitionProps {
   color: string;
   diaryStyle?: string;
   playedRef: React.MutableRefObject<boolean>;
+  onComplete?: () => void;
   source: {
     x: number;
     y: number;
@@ -28,7 +29,7 @@ interface DiaryOpeningTransitionProps {
 }
 
 /** Expands the tapped diary cover into the destination screen without a second route animation. */
-export function DiaryOpeningTransition({ color, diaryStyle, source, playedRef }: DiaryOpeningTransitionProps) {
+export function DiaryOpeningTransition({ color, diaryStyle, source, playedRef, onComplete }: DiaryOpeningTransitionProps) {
   const [visible, setVisible] = useState(() => Boolean(source) && !playedRef.current);
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
@@ -42,11 +43,12 @@ export function DiaryOpeningTransition({ color, diaryStyle, source, playedRef }:
   const targetScaleY = source ? screenHeight / source.height : 1;
 
   useLayoutEffect(() => {
-    if (!source || playedRef.current) return;
+    if (!source || playedRef.current) { onComplete?.(); return; }
     playedRef.current = true;
 
     if (reduceMotion) {
       setVisible(false);
+      onComplete?.();
       return;
     }
 
@@ -54,10 +56,13 @@ export function DiaryOpeningTransition({ color, diaryStyle, source, playedRef }:
       1,
       { duration: 250, easing: Easing.bezier(0.16, 1, 0.3, 1) },
       (finished) => {
-        if (finished) runOnJS(setVisible)(false);
+        if (finished) {
+          runOnJS(setVisible)(false);
+          if (onComplete) runOnJS(onComplete)();
+        }
       },
     );
-  }, [playedRef, progress, reduceMotion, source]);
+  }, [onComplete, playedRef, progress, reduceMotion, source]);
 
   const animatedStyle = useAnimatedStyle(() => {
     const value = progress.value;

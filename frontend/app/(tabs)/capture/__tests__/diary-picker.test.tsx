@@ -1,9 +1,16 @@
 import React from 'react';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import DetailsScreen from '../details';
 import { useDiaries } from '@/hooks/use-diaries';
+import { completeCaptureSession, failCaptureSession, startCaptureSession } from '@/lib/capture-session';
 
-jest.mock('expo-router', () => ({ router: { back: jest.fn(), push: jest.fn() }, useLocalSearchParams: () => ({ captureId: 'capture-1', type: 'photo', uri: 'file://photo.jpg', diary_id: 'diary-2' }) }));
+let mockParams: Record<string, string> = {};
+let mockTransitionEnd: () => void;
+let mockAutoTransition = true;
+const mockNavigation = { addListener: (event: string, callback: () => void) => { if (event === 'transitionEnd') { mockTransitionEnd = callback; if (mockAutoTransition) callback(); } return () => {}; } };
+jest.mock('react-native-reanimated', () => ({ ...jest.requireActual('react-native-reanimated/mock'), useReducedMotion: () => false }));
+jest.mock('expo-router', () => ({ router: { back: jest.fn(), push: jest.fn() }, useNavigation: () => mockNavigation, useLocalSearchParams: () => mockParams }));
+jest.mock('expo-crypto', () => ({ randomUUID: () => `test-${Math.random()}` }));
 jest.mock('@/providers/auth-provider', () => ({ useAuthContext: () => ({ user: { id: 'user-1' } }) }));
 jest.mock('@/hooks/use-diaries', () => ({ useDiaries: jest.fn() }));
 const mockSaveEntry = jest.fn().mockResolvedValue({ success: false });
@@ -22,7 +29,7 @@ jest.mock('expo', () => ({ ...jest.requireActual('expo'), useEvent: () => ({ isP
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('expo-blur', () => ({ BlurView: () => null }));
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: any) => children }));
+jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: any) => children, useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/components/ui/bottom-sheet', () => ({ BottomSheet: ({ visible, children, title, onClose }: any) => {
   if (!visible) return null;
   const { Pressable, Text } = require('react-native');
@@ -44,7 +51,32 @@ const diaries = [
   { id: 'user-1', name: 'My Diary', cover_color: '#4285F4', is_default: true },
   { id: 'diary-2', name: 'Summer', cover_color: '#FFA000', is_default: false },
 ];
-beforeEach(() => (useDiaries as jest.Mock).mockReturnValue({ diaries, isLoading: false, error: null }));
+beforeEach(() => { mockParams = { captureId: 'capture-1', type: 'photo', uri: 'file://photo.jpg', diary_id: 'diary-2' }; mockAutoTransition = true; (useDiaries as jest.Mock).mockClear().mockReturnValue({ diaries, isLoading: false, error: null }); });
+
+test('defers queries until the transition ends and disables save while media is finishing', async () => {
+  const sessionId = startCaptureSession('photo', 'user-1', 'diary-2');
+  mockParams = { sessionId, type: 'photo' };
+  mockAutoTransition = false;
+  const screen = render(<DetailsScreen />);
+  expect(useDiaries).not.toHaveBeenCalled();
+  expect(screen.getByText('Preparing your capture...')).toBeTruthy();
+  act(() => mockTransitionEnd());
+  expect(useDiaries).toHaveBeenCalled();
+  expect(screen.getByText('Preparing capture...')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Preparing capture...' }).props.accessibilityState.disabled).toBe(true);
+  act(() => completeCaptureSession(sessionId, { id: 'photo', type: 'photo', uri: 'file://photo.jpg', timestamp: new Date() }));
+  await waitFor(() => expect(screen.getByText('Save Privately')).toBeTruthy());
+});
+
+test('a failed capture displays an error without starting details queries', () => {
+  const sessionId = startCaptureSession('photo', 'user-1', 'diary-2');
+  mockParams = { sessionId, type: 'photo' };
+  mockAutoTransition = false;
+  const screen = render(<DetailsScreen />);
+  act(() => failCaptureSession(sessionId));
+  expect(screen.getByRole('alert').props.children).toContain('try again');
+  expect(useDiaries).not.toHaveBeenCalled();
+});
 
 test('the diary popover renders the diaries and highlights the selected diary', () => {
   const screen = render(<DetailsScreen />);

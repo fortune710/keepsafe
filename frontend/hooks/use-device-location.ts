@@ -49,7 +49,7 @@ export interface UseDeviceLocationResult {
  *  - `error` — A user-facing error message string when the location query fails, or `null` if there is no error.
  *  - `clearLocation` — A function that clears the cached device location and the cached places-in-state.
  */
-export function useDeviceLocation(): UseDeviceLocationResult {
+export function useDeviceLocation({ enabled = true, includePlaces = true }: { enabled?: boolean; includePlaces?: boolean } = {}): UseDeviceLocationResult {
   const queryClient = useQueryClient();
 
   const formatAddress = (address: Location.LocationGeocodedAddress): string => {
@@ -89,6 +89,7 @@ export function useDeviceLocation(): UseDeviceLocationResult {
     isFetching,
   } = useQuery<LocationData | null, Error>({
     queryKey: ['device-location'],
+    enabled,
     queryFn: async () => {
       // Request permissions
       const { status } = await Location.requestForegroundPermissionsAsync();
@@ -296,7 +297,7 @@ export function useDeviceLocation(): UseDeviceLocationResult {
         return [];
       }
     },
-    enabled: !!data && !!data.region, // Only fetch when location and region are available
+    enabled: enabled && includePlaces && !!data && !!data.region,
     staleTime: 10 * 60 * 1000, // 10 minutes - places don't change as often
   });
 

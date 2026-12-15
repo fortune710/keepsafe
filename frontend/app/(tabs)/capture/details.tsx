@@ -11,8 +11,9 @@ import {
   Pressable,
   Dimensions,
   ScrollView,
+  ActivityIndicator,
 } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GlassSurface } from '@/components/glass-surface';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -45,7 +46,7 @@ import { useMediaCanvas } from '@/hooks/use-media-canvas';
 import EditorPopover from '@/components/capture/editor-popover';
 import { RenderedMediaCanvasItem } from '@/types/capture';
 import { useToast } from '@/hooks/use-toast';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LocalNotificationService } from '@/services/local-notification-service';
 import { Colors } from '@/lib/constants';
 import AudioEntry from '@/components/audio/audio-entry';
@@ -54,7 +55,9 @@ import EntryAttachmentList from '@/components/capture/entry-attachment-list';
 import { MediaCanvasItemType } from '@/types/capture';
 import { useCaptureContext } from '@/providers/capture-provider';
 import { DiaryCoverVisual } from '@/components/vault/diary-cover-card';
-import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { releaseCaptureSession, useCaptureSession, type CaptureSession } from '@/lib/capture-session';
+import { useSharedPreviewLayer, type PreviewRect } from '@/components/capture/shared-preview-layer';
 
 interface Friend {
   id: string;
@@ -68,6 +71,14 @@ const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 // to account for this card's own padding/border and the caption below it.
 const PHOTO_CARD_HEIGHT = SCREEN_HEIGHT * 0.48;
 
+function VideoPreview({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, (instance) => { instance.loop = false; });
+  const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
+  return <Pressable onPress={() => (isPlaying ? player.pause() : player.play())}>
+    <VideoView style={styles.mediaPreview} player={player} contentFit="cover" />
+  </Pressable>;
+}
+
 /**
  * Render the details screen for reviewing a captured media item, editing attachments,
  * configuring sharing options, and saving the entry.
@@ -79,8 +90,129 @@ const PHOTO_CARD_HEIGHT = SCREEN_HEIGHT * 0.48;
  * @returns The Details screen UI for adding details to a capture, managing attachments and privacy, and submitting the entry.
  */
 export default function DetailsScreen() {
+  const params = useLocalSearchParams<{ sessionId?: string; previewTransition?: string }>();
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+  const layer = useSharedPreviewLayer();
+  const reducedMotion = useReducedMotion();
+  const { user } = useAuthContext();
+  const session = useCaptureSession(params.sessionId);
+  const sessionError = params.sessionId && (!session || (session.userId && session.userId !== user?.id) || session.status === 'error');
+  const [transitionComplete, setTransitionComplete] = useState(false);
+  const cleanupTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const target = useRef<View>(null);
+  const started = useRef(false);
+  const completedSharedTransition = useRef(false);
+  const settleStarted = useRef(false);
+  const needsSettle = useRef(false);
+  const returning = useRef(false);
+  const finishReturn = useRef<(() => void) | null>(null);
+  const allowRemoval = useRef(false);
+  const opacity = useSharedValue(1);
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const wantsSharedTransition = Boolean(layer && (params.sessionId || params.previewTransition === 'true'));
+
+  useEffect(() => {
+    if (!sessionError) return;
+    if (finishReturn.current) { finishReturn.current(); return; }
+    layer?.reset();
+    layer?.hide();
+  }, [Boolean(sessionError), layer?.hide, layer?.reset]);
+
+  useEffect(() => {
+    if (!wantsSharedTransition || reducedMotion) layer?.hide(reducedMotion);
+    return () => { layer?.reset(); };
+  }, [layer?.hide, layer?.reset, reducedMotion, wantsSharedTransition]);
+
+  useEffect(() => {
+    if (wantsSharedTransition && !reducedMotion) return;
+    const unsubscribe = navigation.addListener('transitionEnd' as never, () => setTransitionComplete(true));
+    const fallback = setTimeout(() => setTransitionComplete(true), reducedMotion ? 0 : 450);
+    return () => { unsubscribe(); clearTimeout(fallback); };
+  }, [navigation, reducedMotion, wantsSharedTransition]);
+
+  useEffect(() => {
+    if (!wantsSharedTransition || reducedMotion) return;
+    const fallback = setTimeout(() => {
+      if (started.current) return;
+      layer?.hide();
+      setTransitionComplete(true);
+    }, 500);
+    return () => clearTimeout(fallback);
+  }, [layer, reducedMotion, wantsSharedTransition]);
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('beforeRemove' as never, ((event: any) => {
+      if (allowRemoval.current || !completedSharedTransition.current || !layer) return;
+      event.preventDefault();
+      if (returning.current) return;
+      returning.current = true;
+      opacity.value = withTiming(0, { duration: 350 });
+      const finish = () => {
+        finishReturn.current = null;
+        allowRemoval.current = true;
+        layer.reset();
+        navigation.dispatch(event.data.action);
+      };
+      finishReturn.current = finish;
+      if (!layer.animateBack(finish)) finish();
+    }) as never);
+    return unsubscribe;
+  }, [layer, navigation, opacity]);
+
+  useEffect(() => {
+    if (cleanupTimer.current) clearTimeout(cleanupTimer.current);
+    return () => {
+      const id = params.sessionId;
+      if (id) cleanupTimer.current = setTimeout(() => releaseCaptureSession(id), 0);
+    };
+  }, [params.sessionId]);
+
+  useEffect(() => () => { if (settleTimer.current) clearTimeout(settleTimer.current); }, []);
+
+  const finishSettling = () => {
+    if (settleTimer.current) clearTimeout(settleTimer.current);
+    needsSettle.current = false;
+    completedSharedTransition.current = true;
+    layer?.hide();
+  };
+
+  const previewRectInWindow = (rect: PreviewRect): PreviewRect => ({
+    ...rect,
+    // The native stack reports this screen's measurements below the iOS status bar,
+    // while the shared preview layer is positioned in the full window.
+    y: rect.y + (Platform.OS === 'ios' ? insets.top : 0),
+  });
+
+  const settlePreview = (rect: PreviewRect) => {
+    if (!needsSettle.current || settleStarted.current || !layer) return;
+    settleStarted.current = true;
+    if (!layer.settleAt(previewRectInWindow(rect), finishSettling)) finishSettling();
+  };
+
+  if (sessionError) return <SafeAreaView style={styles.container}><View style={styles.header}><BackButton onPress={() => router.back()} /></View><View style={styles.capturePending}><Text accessibilityRole="alert">{session?.error || 'This capture is no longer available. Go back and try again.'}</Text></View></SafeAreaView>;
+  if (!transitionComplete && wantsSharedTransition && !reducedMotion) {
+    return <SafeAreaView style={styles.container}><View style={styles.header}><BackButton onPress={() => router.back()} /><View style={styles.modeButtons}><View style={styles.modeButton}><View style={{ width: 24, height: 24 }} /></View><View style={styles.modeButton}><View style={{ width: 24, height: 24 }} /></View></View></View><View style={[styles.photoFrame, { shadowOpacity: 0, elevation: 0 }]}><View ref={target} collapsable={false} style={styles.photoInner} onLayout={() => {
+      if (started.current || !layer) return;
+      target.current?.measureInWindow((x, y, width, height) => {
+        if (started.current) return;
+        started.current = layer.animateTo(previewRectInWindow({ x, y, width, height }), () => {
+          needsSettle.current = true;
+          settleTimer.current = setTimeout(finishSettling, 500);
+          setTransitionComplete(true);
+        });
+      });
+    }} /></View></SafeAreaView>;
+  }
+  if (!transitionComplete) return <SafeAreaView style={styles.container}><View style={styles.header}><BackButton onPress={() => router.back()} /></View><View style={styles.capturePending} accessibilityLabel="Preparing capture"><ActivityIndicator size="large" color={Colors.primary} /><Text>Preparing your capture...</Text></View></SafeAreaView>;
+  return <Animated.View style={[{ flex: 1 }, animatedStyle]}><DetailsContent session={session} onPreviewLayout={settlePreview} /></Animated.View>;
+}
+
+function DetailsContent({ session, onPreviewLayout }: { session?: CaptureSession; onPreviewLayout: (rect: PreviewRect) => void }) {
   const timeCapsuleScrollRef = useRef<ScrollView>(null);
   const detailsScrollRef = useRef<ScrollView>(null);
+  const previewRef = useRef<View>(null);
   const captionFocused = useRef(false);
   useEffect(() => {
     const listener = Keyboard.addListener('keyboardDidShow', () => {
@@ -92,10 +224,10 @@ export default function DetailsScreen() {
   const params = useLocalSearchParams();
   const { captureId, type, uri, duration, facing, timeCapsule, diary_id } = params;
 
-  const capture: MediaCapture = {
-    id: captureId as string,
-    type: type as any,
-    uri: decodeURIComponent(uri as string),
+  const capture: MediaCapture = session?.capture ?? {
+    id: session?.id ?? captureId as string,
+    type: session?.type ?? type as any,
+    uri: typeof uri === 'string' ? decodeURIComponent(uri) : '',
     duration: duration ? Number(duration) : undefined,
     timestamp: new Date(),
     metadata: {
@@ -105,18 +237,24 @@ export default function DetailsScreen() {
 
   const { user } = useAuthContext();
   const { diaries, isLoading: diariesLoading, error: diariesError } = useDiaries();
-  const [selectedDiaryId, setSelectedDiaryId] = useState(
-    Array.isArray(diary_id) ? diary_id[0] : diary_id,
+  const [selectedDiaryId, setSelectedDiaryId] = useState<string | undefined>(
+    session?.diaryId ?? (Array.isArray(diary_id) ? diary_id[0] : diary_id),
   );
-  const effectiveDiaryId = selectedDiaryId || user?.id;
+  const diarySelectionTouched = useRef(false);
+  useEffect(() => {
+    if (!session?.diaryReady || diarySelectionTouched.current) return;
+    setSelectedDiaryId(session.diaryId);
+  }, [session?.diaryId, session?.diaryReady]);
+  const captureReady = !session || session.status === 'ready';
+  const effectiveDiaryId = selectedDiaryId || (session && !session.diaryReady ? undefined : user?.id);
   const selectedDiary = diaries.find((diary) => diary.id === effectiveDiaryId);
   const { saveEntry, isLoading } = useEntryOperations();
   const { isSaveLocked, lockSave } = useSaveLock();
   const { friends } = useFriends(user?.id);
   const { addOptimisticEntry, replaceOptimisticEntry } = useUserEntries();
   const { addOptimisticCapsule, removeOptimisticCapsule } = useTimeCapsules();
-  const { settings: privacySettings } = usePrivacySettings();
-  const { location } = useDeviceLocation();
+  const { settings: privacySettings, isLoading: privacyLoading } = usePrivacySettings();
+  const { location } = useDeviceLocation({ enabled: !privacyLoading && Boolean(privacySettings[PrivacySettings.LOCATION_SHARE]), includePlaces: false });
   const { pendingLocationAttachment, setPendingLocationAttachment } = useCaptureContext();
 
   const showEveryoneDefault =
@@ -159,6 +297,8 @@ export default function DetailsScreen() {
   const { toast } = useToast();
 
   const [showEditorPopover, setShowEditorPopover] = useState<boolean>(false);
+  const editorMounted = useRef(false);
+  if (showEditorPopover) editorMounted.current = true;
   const pendingAttachment = useRef<MediaCanvasItemType | null>(null);
   const [activeSheet, setActiveSheet] = useState<
     'attachments' | 'friends' | 'diaries' | 'timeCapsule' | null
@@ -178,19 +318,9 @@ export default function DetailsScreen() {
   );
   const [pendingTextValue, setPendingTextValue] = useState<string>('');
 
-  const player = useVideoPlayer(capture.uri, (player) => {
-    player.loop = false;
-    // Don't auto-play video - let user control playback
-    // player.play();
-  });
-
   const transformsRef = useRef<
     Record<string, { x: number; y: number; scale: number; rotation: number }>
   >({});
-
-  const { isPlaying: videPlaying } = useEvent(player, 'playingChange', {
-    isPlaying: player.playing,
-  });
 
   const hasSelectedSharing = () => {
     return isPrivate || isEveryone || selectedFriends.length > 0;
@@ -354,6 +484,7 @@ export default function DetailsScreen() {
   };
 
   const handleSave = async () => {
+    if (!captureReady) return;
     if (timeCapsuleDraft && (!hasChosenCapsuleType || !isValidTimeCapsuleDraft(timeCapsuleDraft))) {
       toast('Save valid time capsule details first.', 'error');
       return;
@@ -522,6 +653,7 @@ export default function DetailsScreen() {
   };
 
   const getSaveButtonText = () => {
+    if (!captureReady) return 'Preparing capture...';
     if (isLoading) return 'Saving...';
     if (isSaveLocked) return 'Entry Saved';
     if (!hasSelectedSharing()) return 'Select Sharing Option';
@@ -573,8 +705,12 @@ export default function DetailsScreen() {
         <HeaderFade style={{ height: 12 }} />
         <ScrollView ref={detailsScrollRef} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.detailsScrollContent}>
         <View style={styles.photoFrame}>
-          <View style={styles.photoInner}>
-            {capture?.type === 'photo' && capture.uri ? (
+          <View ref={previewRef} collapsable={false} style={styles.photoInner} onLayout={() => {
+            previewRef.current?.measureInWindow((x, y, width, height) => onPreviewLayout({ x, y, width, height }));
+          }}>
+            {!capture.uri ? (
+              <View style={[styles.mediaPreview, styles.capturePending]} accessibilityLabel="Preparing capture"><ActivityIndicator size="large" color={Colors.primary} /><Text>Preparing your capture...</Text></View>
+            ) : capture?.type === 'photo' ? (
               <MediaCanvas
                 uri={capture.uri}
                 type="photo"
@@ -585,15 +721,7 @@ export default function DetailsScreen() {
                 facing={capture.metadata?.facing}
               />
             ) : capture?.type === 'video' ? (
-              <Pressable
-                onPress={() => (videPlaying ? player.pause() : player.play())}
-              >
-                <VideoView
-                  style={styles.mediaPreview}
-                  player={player}
-                  contentFit="cover"
-                />
-              </Pressable>
+              <VideoPreview uri={capture.uri} />
             ) : capture?.type === 'audio' ? (
               <AudioEntry entry={capture} />
             ) : null}
@@ -631,7 +759,7 @@ export default function DetailsScreen() {
                   </Animated.View>
                 )}
               </View>
-              <Text style={styles.badgeText} numberOfLines={1}>{timeCapsuleDraft ? 'Time Capsule' : selectedDiary?.name || 'Choose a diary'}</Text>
+              <Text style={styles.badgeText} numberOfLines={1}>{timeCapsuleDraft ? 'Time Capsule' : selectedDiary?.name || (session && !session.diaryReady ? 'Loading diary...' : 'Choose a diary')}</Text>
             </Pressable>
             <Pressable style={styles.badgeSwitch} accessibilityRole="button" accessibilityLabel={timeCapsuleDraft ? 'Switch to diary' : 'Switch to time capsule'} onPress={() => {
               if (timeCapsuleDraft) {
@@ -645,13 +773,16 @@ export default function DetailsScreen() {
             </Pressable>
           </Animated.View>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={getSaveButtonText()}
+            accessibilityState={{ disabled: !captureReady || isLoading || isSaveLocked || !hasSelectedSharing() || (!!timeCapsuleDraft && (!hasChosenCapsuleType || !isValidTimeCapsuleDraft(timeCapsuleDraft))) }}
             style={[
               styles.saveButton,
-              (isLoading || isSaveLocked || !hasSelectedSharing() || (!!timeCapsuleDraft && (!hasChosenCapsuleType || !isValidTimeCapsuleDraft(timeCapsuleDraft)))) &&
+              (!captureReady || isLoading || isSaveLocked || !hasSelectedSharing() || (!!timeCapsuleDraft && (!hasChosenCapsuleType || !isValidTimeCapsuleDraft(timeCapsuleDraft)))) &&
                 styles.saveButtonDisabled,
             ]}
             onPress={handleSave}
-            disabled={isLoading || isSaveLocked || !hasSelectedSharing() || (!!timeCapsuleDraft && (!hasChosenCapsuleType || !isValidTimeCapsuleDraft(timeCapsuleDraft)))}
+            disabled={!captureReady || isLoading || isSaveLocked || !hasSelectedSharing() || (!!timeCapsuleDraft && (!hasChosenCapsuleType || !isValidTimeCapsuleDraft(timeCapsuleDraft)))}
           >
             <Text style={styles.saveButtonText}>{getSaveButtonText()}</Text>
           </TouchableOpacity>
@@ -738,7 +869,7 @@ export default function DetailsScreen() {
                     <TouchableOpacity
                       key={diary.id}
                       style={[styles.diaryRow, selected && styles.diaryRowSelected]}
-                      onPress={() => setSelectedDiaryId(diary.id)}
+                      onPress={() => { diarySelectionTouched.current = true; setSelectedDiaryId(diary.id); }}
                       accessibilityRole="radio"
                       accessibilityState={{ selected }}
                     >
@@ -776,7 +907,7 @@ export default function DetailsScreen() {
         </View>
       </BottomSheet>
 
-      <EditorPopover
+      {editorMounted.current && <EditorPopover
         isVisible={showEditorPopover}
         onClose={handleEditorClose}
         addText={handleAddText}
@@ -787,12 +918,13 @@ export default function DetailsScreen() {
         onTextChange={handleTextChange}
         onStyleChange={handleStyleChange}
         initialText={pendingTextItemId !== null ? pendingTextValue : undefined}
-      />
+      />}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  capturePending: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 24 },
   container: {
     flex: 1,
     backgroundColor: Colors.background,

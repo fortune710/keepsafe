@@ -7,6 +7,8 @@ import { Alert } from 'react-native';
 import { useCaptureContext } from '@/providers/capture-provider';
 import { useAuthContext } from '@/providers/auth-provider';
 import { resolveCaptureDiaryId } from '@/lib/last-used-diary';
+import { completeCaptureSession, failCaptureSession, releaseCaptureSession, startCaptureSession } from '@/lib/capture-session';
+import { useSharedPreviewLayer } from '@/components/capture/shared-preview-layer';
 
 interface VideoCaptureParams {
     cameraRef: RefObject<CameraView | null>;
@@ -54,6 +56,7 @@ export function useVideoCapture({
     updateCameraReady
 }: VideoCaptureParams) {
     const [micPermission, requestMicPermission] = useMicrophonePermissions();
+    const previewLayer = useSharedPreviewLayer();
     const { user } = useAuthContext();
     const { isVideoRecording, setIsVideoRecording } = useCaptureContext();
     const [videoDuration, setVideoDuration] = useState(0);
@@ -63,6 +66,9 @@ export function useVideoCapture({
     const pendingVideoStopRef = useRef(false);
     const isCameraReadyRef = useRef(isCameraReady);
     const [cameraInstance, setCameraInstance] = useState(0);
+    const captureSessionRef = useRef<string | null>(null);
+    const stoppedDurationRef = useRef(0);
+    const recordingRequestedRef = useRef(false);
 
     // Sync ref with prop
     useEffect(() => {
@@ -80,6 +86,7 @@ export function useVideoCapture({
 
     // FIXED: Proper video recording
     const startVideo = async () => {
+        if (captureSessionRef.current) return;
         if (!cameraRef.current || (isVideoRecording && !pendingVideoStartRef.current)) return;
 
         try {
@@ -128,6 +135,10 @@ export function useVideoCapture({
             // 500ms is a safe value for most hardware to fully stabilize the video pipeline.
             const startAttemptTime = Date.now();
             await new Promise(resolve => setTimeout(resolve, 500));
+            if (pendingVideoStopRef.current) {
+                pendingVideoStopRef.current = false;
+                return;
+            }
 
             let videoResult;
             let retryCount = 0;
@@ -142,6 +153,7 @@ export function useVideoCapture({
                     const callTime = Date.now();
                     logger.debug(`recordAsync attempt ${retryCount + 1} (T+${callTime - startAttemptTime}ms)`);
 
+                    recordingRequestedRef.current = true;
                     videoResult = await cameraRef.current.recordAsync({
                         maxDuration: 60,
                     });
@@ -162,26 +174,41 @@ export function useVideoCapture({
             }
 
             logger.debug('Video recorded:', videoResult);
+            // The native operation may finish automatically before the user releases.
+            // Mark it finished before any further await so a late release cannot start
+            // a competing session for the same recording.
+            recordingRequestedRef.current = false;
+            if (videoTimerRef.current) clearInterval(videoTimerRef.current);
+            setIsVideoRecording(false);
+            setVideoDuration(0);
 
             if (videoResult && videoResult.uri) {
                 const capture = await MediaService.createVideoCapture(videoResult.uri);
                 if (capture) {
-                    router.push({
+                    if (captureSessionRef.current) {
+                        completeCaptureSession(captureSessionRef.current, { ...capture, duration: stoppedDurationRef.current });
+                        captureSessionRef.current = null;
+                    } else {
+                        if (previewLayer && !await previewLayer.prepare()) return;
+                        router.push({
                         pathname: '/capture/details',
                         params: {
                             captureId: capture.id,
                             type: capture.type,
+                            previewTransition: 'true',
                             uri: encodeURIComponent(capture.uri),
                             duration: videoDuration.toString(),
                             timeCapsule: isTimeCapsule ? 'true' : undefined,
                             diary_id: await resolveCaptureDiaryId(diaryId, user?.id),
                         }
-                    });
-                }
-            }
+                        });
+                    }
+                } else if (captureSessionRef.current) { failCaptureSession(captureSessionRef.current); captureSessionRef.current = null; }
+            } else if (captureSessionRef.current) { failCaptureSession(captureSessionRef.current); captureSessionRef.current = null; }
         } catch (error: any) {
             logger.debug('startVideo error caught by outer catch:', { name: error?.name, message: error?.message, code: error?.code });
             videoStateRef.current = 'failed';
+            recordingRequestedRef.current = false;
             // Cleanup timer/state so we don't call stopRecording after a failed start.
             if (videoTimerRef.current) {
                 clearInterval(videoTimerRef.current);
@@ -191,7 +218,10 @@ export function useVideoCapture({
             // Force a remount of the camera to recover from blank/unresponsive native state.
             setCameraInstance((v) => v + 1);
             logger.error('Error starting video recording:', error);
-            Alert.alert('Error', `Failed to start video recording: ${error.message}`);
+            if (captureSessionRef.current) {
+                failCaptureSession(captureSessionRef.current);
+                captureSessionRef.current = null;
+            } else Alert.alert('Error', `Failed to start video recording: ${error.message}`);
         }
     };
 
@@ -221,6 +251,19 @@ export function useVideoCapture({
                 return;
             }
 
+            if (!recordingRequestedRef.current) {
+                pendingVideoStopRef.current = true;
+                if (videoTimerRef.current) clearInterval(videoTimerRef.current);
+                setIsVideoRecording(false);
+                setVideoDuration(0);
+                return;
+            }
+
+            if (captureSessionRef.current) return;
+            const sessionId = startCaptureSession('video', user?.id, diaryId);
+            captureSessionRef.current = sessionId;
+            stoppedDurationRef.current = videoDuration;
+
             // Clear timer
             if (videoTimerRef.current) {
                 clearInterval(videoTimerRef.current);
@@ -232,9 +275,17 @@ export function useVideoCapture({
             // Stop recording
             logger.debug('calling cameraRef.current.stopRecording()');
             cameraRef.current.stopRecording();
+            if (previewLayer && !await previewLayer.prepare()) { releaseCaptureSession(sessionId); return; }
+            router.push({ pathname: '/capture/details', params: { sessionId, type: 'video', timeCapsule: isTimeCapsule ? 'true' : undefined, diary_id: diaryId } });
         } catch (error) {
             logger.debug('stopRecording threw', { name: (error as any)?.name, message: (error as any)?.message, code: (error as any)?.code });
             logger.error('Error stopping video recording:', error);
+            previewLayer?.reset();
+            if (captureSessionRef.current) {
+                failCaptureSession(captureSessionRef.current);
+                releaseCaptureSession(captureSessionRef.current);
+                captureSessionRef.current = null;
+            }
             Alert.alert('Error', 'Failed to stop video recording');
         }
     };

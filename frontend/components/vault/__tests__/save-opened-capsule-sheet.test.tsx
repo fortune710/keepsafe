@@ -17,7 +17,7 @@ const capsule = { id: 'capsule-1', entry: { id: 'entry-1', diary_id: 'user-1' } 
 const save = TimeCapsuleService.saveOpenedCapsule as jest.Mock;
 function setup() {
   const close = jest.fn();
-  const screen = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}><SaveOpenedCapsuleSheet capsule={capsule} onClose={close} /></QueryClientProvider>);
+  const screen = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false, gcTime: Infinity } } })}><SaveOpenedCapsuleSheet capsule={capsule} onClose={close} /></QueryClientProvider>);
   return { screen, close };
 }
 beforeEach(() => { jest.clearAllMocks(); save.mockResolvedValue({ id: 'entry-1', diary_id: 'diary-2' }); });

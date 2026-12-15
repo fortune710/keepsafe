@@ -26,7 +26,7 @@ jest.mock('@/components/capture/music/audio-preview-popover', () => () => null);
 jest.mock('@/components/new-entries-indicator', () => () => null);
 jest.mock('@/components/vault/friend-filter-popover', () => () => null);
 jest.mock('@/components/vault/empty-friend-vault', () => () => null);
-jest.mock('@/components/vault/diary-opening-transition', () => ({ DiaryOpeningTransition: () => { const { Text } = require('react-native'); return <Text>Diary opening transition</Text>; } }));
+jest.mock('@/components/vault/diary-opening-transition', () => ({ DiaryOpeningTransition: ({ onComplete, source }: any) => { const { Text } = require('react-native'); return source ? <Text onPress={onComplete}>Diary opening transition</Text> : null; } }));
 jest.mock('@/components/vault/edit-diary-sheet', () => ({ EditDiarySheet: () => null }));
 jest.mock('@/services/device-storage', () => ({ deviceStorage: {} }));
 jest.mock('@/constants/posthog', () => ({ posthog: { capture: jest.fn() } }));
@@ -35,10 +35,13 @@ jest.mock('expo-file-system/legacy', () => ({}));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 
 beforeEach(() => { mockPush.mockClear(); mockToast.mockClear(); mockIsLoading = false; mockDiaries = []; mockParams = { diaryId: 'diary-123', title: 'Summer' }; });
-test('starts the diary opening transition only after entries finish loading', () => {
+test('starts the diary opening transition before mounting the loading state', () => {
+  mockParams = { ...mockParams, transitionX: '10', transitionY: '20', transitionWidth: '100', transitionHeight: '150' };
   mockIsLoading = true;
   const screen = render(<DiaryEntriesScreen />);
-  expect(screen.queryByText('Diary opening transition')).toBeNull();
+  expect(screen.queryByText('Loading your entries...')).toBeNull();
+  fireEvent.press(screen.getByText('Diary opening transition'));
+  expect(screen.getByText('Loading your entries...')).toBeTruthy();
   mockIsLoading = false;
   screen.rerender(<DiaryEntriesScreen />);
   expect(screen.getAllByText('Diary opening transition')).toHaveLength(1);

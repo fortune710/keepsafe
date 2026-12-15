@@ -28,6 +28,7 @@ import { CaptureProvider } from '@/providers/capture-provider';
 import { posthog } from '@/constants/posthog';
 import { useNotificationNavigation } from '@/hooks/use-notification-navigation';
 import { XpRuntime } from '@/components/xp/runtime';
+import { FriendsPreloader } from '@/components/friends/friends-preloader';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -99,6 +100,7 @@ export default function RootLayout() {
         <SafeAreaProvider>
           <QueryProvider>
             <AuthProvider>
+              <FriendsPreloader />
               <ToastProvider>
                 <SaveLockProvider>
                   <XpRuntime />

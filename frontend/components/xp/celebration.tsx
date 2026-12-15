@@ -74,7 +74,7 @@ export function XpCelebration({ userId, name, previousName, level, previousLevel
   useEffect(() => {
     if (!motionReady || !reduceMotion || !focused || !foreground || hapticPlayed.current) return;
     hapticPlayed.current = true;
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
   }, [motionReady, reduceMotion, focused, foreground]);
 
   useEffect(() => {
@@ -88,7 +88,7 @@ export function XpCelebration({ userId, name, previousName, level, previousLevel
       setLanded(true);
       if (AppState.currentState === 'active' && !hapticPlayed.current) {
         hapticPlayed.current = true;
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
       }
     };
     progress.value = withSequence(
