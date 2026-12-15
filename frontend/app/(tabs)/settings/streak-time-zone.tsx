@@ -12,6 +12,7 @@ import { router } from 'expo-router';
 import { BackButton } from '@/components/back-button';
 import { useXpProgress } from '@/hooks/use-xp-progress';
 import { Colors } from '@/lib/constants';
+import { TimeZoneSavedRefreshError } from '@/services/xp-service';
 
 export default function StreakTimeZoneScreen() {
   const progress = useXpProgress(false);
@@ -39,7 +40,11 @@ export default function StreakTimeZoneScreen() {
               autoCapitalize="none"
               autoCorrect={false}
               value={zone}
-              onChangeText={setEditedZone}
+              onChangeText={(value) => {
+                setEditedZone(value);
+                if (!progress.setTimeZone.isPending)
+                  progress.setTimeZone.reset();
+              }}
               style={styles.input}
               placeholder="America/New_York"
             />
@@ -57,14 +62,19 @@ export default function StreakTimeZoneScreen() {
                 {progress.setTimeZone.isPending ? 'Saving…' : 'Save time zone'}
               </Text>
             </Pressable>
-            {progress.setTimeZone.isError && (
-              <Text accessibilityRole="alert" style={styles.error}>
-                Couldn’t save this time zone. Check its name and try again.
-              </Text>
-            )}
-            {progress.setTimeZone.isSuccess && (
-              <Text style={styles.description}>Time zone saved.</Text>
-            )}
+            {progress.setTimeZone.isError &&
+              progress.setTimeZone.variables === zone.trim() && (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {progress.setTimeZone.error instanceof
+                  TimeZoneSavedRefreshError
+                    ? 'Time zone saved, but progress could not refresh.'
+                    : 'Couldn’t save this time zone. Check its name and try again.'}
+                </Text>
+              )}
+            {progress.setTimeZone.isSuccess &&
+              progress.setTimeZone.variables === zone.trim() && (
+                <Text style={styles.description}>Time zone saved.</Text>
+              )}
           </>
         )}
       </View>

@@ -1,4 +1,4 @@
-import { XpService } from '../xp-service';
+import { TimeZoneSavedRefreshError, XpService } from '../xp-service';
 import { deviceStorage } from '../device-storage';
 import { supabase } from '@/lib/supabase';
 import { MILESTONES, THRESHOLDS } from '@/lib/xp/progression';
@@ -22,6 +22,15 @@ const snapshot = (version: number, total: number, ids: string[] = []) => ({
   milestones: MILESTONES.map((name, index) => ({ name, threshold: THRESHOLDS[index] })),
 });
 beforeEach(async () => { jest.clearAllMocks(); await XpService.clear(user); });
+
+test('distinguishes a rejected time zone write from a failed refresh after saving', async () => {
+  const rpc = supabase.rpc as jest.Mock;
+  const rejected = new Error('write rejected');
+  rpc.mockResolvedValueOnce({ error: rejected });
+  await expect(XpService.setTimeZone(user, 'America/New_York')).rejects.toBe(rejected);
+  rpc.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: new Error('refresh failed') });
+  await expect(XpService.setTimeZone(user, 'America/New_York')).rejects.toBeInstanceOf(TimeZoneSavedRefreshError);
+});
 
 test('reconciles confirmed awards without discarding unrelated pending entries', async () => {
   await Promise.all([XpService.estimate(user, entry), XpService.estimate(user, otherEntry)]);

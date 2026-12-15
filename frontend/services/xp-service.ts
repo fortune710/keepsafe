@@ -6,6 +6,13 @@ import type { EntryMilestone } from '@/lib/entry-milestones/celebration';
 import { entryMilestoneSchema, xpCacheSchema, xpSnapshotSchema, xpTimeZoneSchema, xpUserIdSchema } from '@/lib/validations/xp';
 
 export type XpCache = z.infer<typeof xpCacheSchema>;
+/** The time-zone write succeeded, but the subsequent progress refresh failed. */
+export class TimeZoneSavedRefreshError extends Error {
+  constructor() {
+    super('Time zone saved, but progress could not refresh');
+    this.name = 'TimeZoneSavedRefreshError';
+  }
+}
 const emptyCache = (): XpCache => ({ snapshot: null, fetchedAt: 0, pending: {} });
 const key = (id: string) => `xp_v1_${id}`;
 let lock: Promise<unknown> = Promise.resolve();
@@ -89,7 +96,8 @@ export const XpService = {
     xpUserIdSchema.parse(userId); xpTimeZoneSchema.parse(timeZone);
     const { error } = await (supabase.rpc as any)('set_xp_time_zone', { p_time_zone: timeZone, p_initialize: initialize });
     if (error) throw error;
-    return this.refresh(userId);
+    try { return await this.refresh(userId); }
+    catch { throw new TimeZoneSavedRefreshError(); }
   },
   async acknowledge(userId: string, level: number) {
     xpUserIdSchema.parse(userId); z.number().int().min(1).max(9).parse(level);
