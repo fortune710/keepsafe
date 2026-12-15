@@ -74,8 +74,9 @@ export default function DiaryEntriesScreen() {
   }), [goBack]);
   const onLoaded = useCallback(() => { setEntriesLoaded(true); if (diaryId) transition?.contentReady(diaryId); }, [diaryId, transition?.contentReady]);
   const opening = ownedSession && transition?.phase !== 'open' && transition?.phase !== 'closing';
+  const hideContent = opening && entriesLoaded;
   return <View style={styles.container}>
-    <View style={{ flex: 1, opacity: opening && entriesLoaded ? 0 : 1 }} pointerEvents={opening ? 'none' : 'auto'} accessibilityElementsHidden={opening} importantForAccessibility={opening ? 'no-hide-descendants' : 'auto'}>
+    <View testID="diary-entries-transition-content" style={{ flex: 1, opacity: hideContent ? 0 : 1 }} pointerEvents={opening ? 'none' : 'auto'} accessibilityElementsHidden={hideContent} importantForAccessibility={hideContent ? 'no-hide-descendants' : 'auto'}>
       <DiaryEntriesContent onLoaded={onLoaded} />
     </View>
     {Platform.OS === 'ios' && <GestureDetector gesture={edgeSwipe}><View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: 0, top: 110, bottom: 0, width: 24 }} /></GestureDetector>}

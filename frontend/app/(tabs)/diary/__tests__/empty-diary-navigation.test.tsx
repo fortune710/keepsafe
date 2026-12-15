@@ -62,6 +62,14 @@ test('loads entries before signalling that the opening animation can begin', () 
   screen.rerender(<DiaryEntriesScreen />);
   expect(mockContentReady).toHaveBeenCalledWith('diary-123');
 });
+test('keeps the loading status accessible while waiting for entries', () => {
+  mockSession = { diaryId: 'diary-123' };
+  mockPhase = 'waiting';
+  mockIsLoading = true;
+  const screen = render(<DiaryEntriesScreen />);
+  expect(screen.getByText('Loading your entries...')).toBeTruthy();
+  expect(screen.getByTestId('diary-entries-transition-content').props.accessibilityElementsHidden).toBe(false);
+});
 test.each(['diary-123', ['diary-123']])('start capturing passes diary ID %p to capture', (diaryId) => {
   mockParams.diaryId = diaryId;
   const screen = render(<DiaryEntriesScreen />);
@@ -88,10 +96,14 @@ test('a lone diary options action remains circular', () => {
 
 test('waits for the selected diary close before allowing a back action', () => {
   mockSession = { diaryId: 'diary-123' };
-  mockClose.mockImplementation((_id, done) => { done(); return true; });
+  let finishClose: () => void = () => {};
+  mockClose.mockImplementation((_id, done) => { finishClose = done; return true; });
   render(<DiaryEntriesScreen />);
   const action = { type: 'GO_BACK' };
   require('@testing-library/react-native').act(() => mockPreventRemove({ data: { action } }));
   expect(mockClose).toHaveBeenCalledWith('diary-123', expect.any(Function));
+  expect(mockDispatch).not.toHaveBeenCalled();
+  require('@testing-library/react-native').act(() => finishClose());
+  expect(mockDispatch).toHaveBeenCalledTimes(1);
   expect(mockDispatch).toHaveBeenCalledWith(action);
 });
