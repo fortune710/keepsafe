@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Switch } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Switch } from '@/src/components/switch/switch';
 import { router } from 'expo-router';
 import { HugeiconsIcon } from '@hugeicons/react-native';
 import Notification02Icon from '@hugeicons/core-free-icons/Notification02Icon';
@@ -97,11 +98,10 @@ export default function NotificationsScreen() {
                 </View>
                 
                 <Switch
-                  value={setting.enabled}
-                  onValueChange={() => toggleSetting(setting.id)}
+                  accessibilityLabel={setting.title}
+                  checked={setting.enabled}
+                  onCheckedChange={() => toggleSetting(setting.id)}
                   disabled={setting.id !== NotificationSettings.PUSH_NOTIFICATIONS && !pushEnabled}
-                  trackColor={{ false: '#E5E7EB', true: '#C7D2FE' }}
-                  thumbColor={setting.enabled ? '#8B5CF6' : '#F3F4F6'}
                 />
               </View>
             );
@@ -110,7 +110,7 @@ export default function NotificationsScreen() {
 
         <View style={styles.infoSection}>
           <Text style={styles.infoText}>
-            You can change these settings anytime. Some notifications may still appear for important account security updates.
+            Change these settings anytime. Important security alerts may still appear.
           </Text>
         </View>
       </View>
@@ -195,6 +195,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Figtree-Regular',
     color: '#64748B',
     lineHeight: 20,
-    textAlign: 'center',
+    textAlign: 'left',
   },
 });
