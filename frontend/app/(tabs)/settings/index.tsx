@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Alert, Dimensions } from 'react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ChevronRight, Bell, Shield, Info, LogOut } from 'lucide-react-native';
+import { ChevronRight, Bell, Shield, Info, LogOut, Clock } from 'lucide-react-native';
 import { UserIcon } from '@/components/icons/user-icon';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useAuthContext } from '@/providers/auth-provider';
@@ -45,6 +45,13 @@ const accountSettingsItems: SettingsItem[] = [
     subtitle: 'Control your privacy settings',
     icon: Shield,
     route: '/settings/privacy',
+  },
+  {
+    id: 'streak-time-zone',
+    title: 'Streak Time Zone',
+    subtitle: 'Choose when your streak day starts',
+    icon: Clock,
+    route: '/settings/streak-time-zone',
   },
   // {
   //   id: 'storage',
