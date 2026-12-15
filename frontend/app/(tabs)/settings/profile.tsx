@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { UserAvatar } from '@/components/user-avatar';
 import { router } from 'expo-router';
 import { ChevronRight, AtSign, MessageSquare, Camera, Phone } from 'lucide-react-native';
 import { BackButton } from '@/components/back-button';
@@ -102,12 +103,7 @@ export default function ProfileScreen() {
       <View style={styles.content}>
         <View style={styles.avatarSection}>
           <TouchableOpacity style={styles.avatarContainer} onPress={handleAvatarPress}>
-            <Image 
-              source={{ 
-                uri: profile?.avatar_url || 'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=200' 
-              }}
-              style={styles.profilePhoto}
-            />
+            <UserAvatar style={styles.profilePhoto} />
             <View style={styles.cameraOverlay}>
               <Camera color="white" size={14} />
             </View>

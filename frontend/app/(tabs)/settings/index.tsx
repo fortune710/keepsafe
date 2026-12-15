@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Image, Alert, Dimensions } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Alert, Dimensions } from 'react-native';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ChevronRight, Bell, Shield, Info, LogOut } from 'lucide-react-native';
@@ -8,7 +8,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useAuthContext } from '@/providers/auth-provider';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
-import { getDefaultAvatarUrl } from '@/lib/utils';
+import { UserAvatar } from '@/components/user-avatar';
 import { verticalScale } from 'react-native-size-matters';
 import { Colors } from '@/lib/constants';
 import { HeaderFade } from '@/components/ui/header-fade';
@@ -144,12 +144,7 @@ export default function SettingsScreen() {
               @{profile?.username || 'username'}
             </Text>
           </View>
-          <Image
-            source={{
-              uri: profile?.avatar_url || getDefaultAvatarUrl(profile?.full_name || 'Unknown User')
-            }}
-            style={styles.profileImage}
-          />
+          <UserAvatar style={styles.profileImage} />
         </TouchableOpacity>
 
         <Text style={styles.groupLabel}>Account Settings</Text>
