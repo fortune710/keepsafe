@@ -4,7 +4,7 @@ import { TZDate } from "@date-fns/tz";
 import { getRandomBytesAsync } from 'expo-crypto';
 
 export const getDefaultAvatarUrl = (fullName: string, format: 'png' | 'svg' = 'png') => {
-  return `https://api.dicebear.com/9.x/adventurer-neutral/${format}?seed=${fullName}`
+  return `https://api.dicebear.com/9.x/adventurer-neutral/${format}?seed=${encodeURIComponent(fullName)}`
 }
 
 export const getFileExtension = (type: MediaType) => {
