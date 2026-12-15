@@ -62,8 +62,14 @@ export default function ProgressScreen() {
   }, [navigation, measureSettledHero]);
   const [pendingAction, setPendingAction] = useState<any>(null);
   const backPending = useRef(false);
+  const queuedBack = useRef<any>(null);
   usePreventRemove(!pendingAction, ({ data }) => {
-    if (backPending.current || transition?.active) return;
+    if (backPending.current) return;
+    if (transition?.active) {
+      if (!transition.closing && !queuedBack.current)
+        queuedBack.current = data.action;
+      return;
+    }
     backPending.current = true;
     const finish = () => setPendingAction(data.action);
     if (
@@ -81,6 +87,12 @@ export default function ProgressScreen() {
   useEffect(() => {
     if (pendingAction) navigation.dispatch(pendingAction);
   }, [navigation, pendingAction]);
+  useEffect(() => {
+    if (transition?.active || !queuedBack.current) return;
+    const action = queuedBack.current;
+    queuedBack.current = null;
+    navigation.dispatch(action);
+  }, [navigation, transition?.active]);
   const defaultReveal = useSharedValue(1);
   const reveal = transition?.reveal ?? defaultReveal;
   const surfaceReveal = transition?.surfaceReveal ?? defaultReveal;

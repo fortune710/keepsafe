@@ -5,6 +5,7 @@ import ProgressScreen from '../progress';
 const mockMeasure = jest.fn();
 const mockArrive = jest.fn();
 let mockActive = false;
+let mockPreventRemove: ((event: any) => void) | undefined;
 let mockTransitionEnd:
   ((event: { data?: { closing?: boolean } }) => void) | undefined;
 const mockNavigation = {
@@ -19,7 +20,9 @@ jest.mock('expo-router', () => ({
   useNavigation: () => mockNavigation,
 }));
 jest.mock('expo-router/react-navigation', () => ({
-  usePreventRemove: jest.fn(),
+  usePreventRemove: (enabled: boolean, callback: (event: any) => void) => {
+    mockPreventRemove = enabled ? callback : undefined;
+  },
 }));
 jest.mock('lucide-react-native', () => ({
   ChevronLeft: () => null,
@@ -74,6 +77,22 @@ test('waits for the route transition to finish before measuring the destination'
   expect(mockMeasure).toHaveBeenCalledTimes(1);
   mockActive = false;
   jest.restoreAllMocks();
+});
+
+test('replays one back action after the opening transition', () => {
+  mockNavigation.dispatch.mockClear();
+  mockActive = true;
+  const screen = render(<ProgressScreen />);
+  const action = { type: 'GO_BACK' };
+  act(() => {
+    mockPreventRemove?.({ data: { action } });
+    mockPreventRemove?.({ data: { action } });
+  });
+  expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+  mockActive = false;
+  screen.rerender(<ProgressScreen />);
+  expect(mockNavigation.dispatch).toHaveBeenCalledTimes(1);
+  expect(mockNavigation.dispatch).toHaveBeenCalledWith(action);
 });
 
 test('mounts the page content after the card transition completes', () => {
