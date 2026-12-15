@@ -1,4 +1,4 @@
-import { TimeZoneSavedRefreshError, XpService } from '../xp-service';
+import { XpService } from '../xp-service';
 import { deviceStorage } from '../device-storage';
 import { supabase } from '@/lib/supabase';
 import { MILESTONES, THRESHOLDS } from '@/lib/xp/progression';
@@ -23,13 +23,41 @@ const snapshot = (version: number, total: number, ids: string[] = []) => ({
 });
 beforeEach(async () => { jest.clearAllMocks(); await XpService.clear(user); });
 
-test('distinguishes a rejected time zone write from a failed refresh after saving', async () => {
-  const rpc = supabase.rpc as jest.Mock;
-  const rejected = new Error('write rejected');
-  rpc.mockResolvedValueOnce({ error: rejected });
-  await expect(XpService.setTimeZone(user, 'America/New_York')).rejects.toBe(rejected);
-  rpc.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: new Error('refresh failed') });
-  await expect(XpService.setTimeZone(user, 'America/New_York')).rejects.toBeInstanceOf(TimeZoneSavedRefreshError);
+test('updates a changed device time zone before returning refreshed progress', async () => {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const oldZone = zone === 'UTC' ? 'America/New_York' : 'UTC';
+  (supabase.auth.getSession as jest.Mock).mockResolvedValue({ data: { session: { user: { id: user } } } });
+  (supabase.rpc as jest.Mock)
+    .mockResolvedValueOnce({ data: { ...snapshot(1, 10), time_zone: oldZone }, error: null })
+    .mockResolvedValueOnce({ error: null })
+    .mockResolvedValueOnce({ data: { ...snapshot(2, 10), time_zone: zone }, error: null });
+  const result = await XpService.syncDeviceTimeZone(user);
+  expect(supabase.rpc).toHaveBeenNthCalledWith(2, 'set_xp_time_zone', { p_time_zone: zone, p_initialize: false });
+  expect(result.snapshot?.time_zone).toBe(zone);
+});
+
+test('does not write an unchanged device time zone', async () => {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  (supabase.auth.getSession as jest.Mock).mockResolvedValue({ data: { session: { user: { id: user } } } });
+  (supabase.rpc as jest.Mock).mockResolvedValueOnce({ data: { ...snapshot(1, 10), time_zone: zone }, error: null });
+  await XpService.syncDeviceTimeZone(user);
+  expect(supabase.rpc).toHaveBeenCalledTimes(1);
+});
+
+test('never changes the time zone for a different signed-in account', async () => {
+  (supabase.auth.getSession as jest.Mock).mockResolvedValue({ data: { session: { user: { id: otherEntry } } } });
+  await expect(XpService.syncDeviceTimeZone(user)).rejects.toThrow('XP account mismatch');
+  expect(supabase.rpc).not.toHaveBeenCalled();
+});
+
+test('does not update a streak when the device time zone cannot be detected', async () => {
+  (supabase.auth.getSession as jest.Mock).mockResolvedValue({ data: { session: { user: { id: user } } } });
+  const resolved = Intl.DateTimeFormat().resolvedOptions();
+  const spy = jest.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ ...resolved, timeZone: '' });
+  try {
+    await expect(XpService.syncDeviceTimeZone(user)).rejects.toThrow('Unable to detect device time zone');
+    expect(supabase.rpc).not.toHaveBeenCalled();
+  } finally { spy.mockRestore(); }
 });
 
 test('reconciles confirmed awards without discarding unrelated pending entries', async () => {

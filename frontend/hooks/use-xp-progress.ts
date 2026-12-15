@@ -25,12 +25,7 @@ export function useXpProgress(watch = true) {
       if (cache.snapshot) queryClient.setQueryData(['xp', userId], cache);
       if (cache.snapshot && Date.now() - cache.fetchedAt < 300000) return cache;
       try {
-        let fresh = await XpService.refresh(userId);
-        if (!fresh.snapshot?.time_zone) {
-          const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-          fresh = await XpService.setTimeZone(userId, zone, true);
-        }
-        return fresh;
+        return await XpService.syncDeviceTimeZone(userId);
       } catch (error) {
         const current = await XpService.cached(userId);
         if (current.snapshot) return current;
@@ -41,10 +36,6 @@ export function useXpProgress(watch = true) {
   const refresh = useMutation({ mutationFn: async () => {
     if (!userId) throw new Error('Sign in to see your progress');
     return XpService.refresh(userId);
-  }});
-  const setTimeZone = useMutation({ mutationFn: async (zone: string) => {
-    if (!userId) throw new Error('Sign in to change your time zone');
-    return XpService.setTimeZone(userId, zone);
   }});
   const acknowledge = useMutation({ networkMode: 'always', mutationFn: async (level: number) => {
     if (!userId) throw new Error('Sign in to acknowledge progress');
@@ -74,7 +65,8 @@ export function useXpProgress(watch = true) {
     const unsubscribe = deviceStorage.on('xpChanged', ({ userId: changed, value }: { userId: string; value: XpCache }) => {
       if (changed === userId) { queryClient.setQueryData(['xp', userId], value); reconcile(); }
     });
-    const sync = () => { void XpService.refresh(userId).catch(() => undefined); };
+    const sync = () => { void XpService.syncDeviceTimeZone(userId).catch(() => undefined); };
+    sync();
     const unsubscribeOnline = onlineManager.subscribe(online => {
       if (!online) return;
       sync(); syncSettings(); void startForegroundQueueProcessor();
@@ -84,9 +76,7 @@ export function useXpProgress(watch = true) {
       void startForegroundQueueProcessor();
       syncSettings();
       reconcile();
-      void XpService.cached(userId).then(cache => {
-        if (cache.pendingXpAcknowledgement || cache.pendingEntryAcknowledgement || Date.now() - cache.fetchedAt >= 300000) sync();
-      });
+      sync();
     });
     const channel = supabase.channel(`xp-progress-${userId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.USER_XP, filter: `user_id=eq.${userId}` }, sync)
@@ -94,5 +84,5 @@ export function useXpProgress(watch = true) {
       .subscribe(status => { if (status === 'SUBSCRIBED') { sync(); syncSettings(); void startForegroundQueueProcessor(); } });
     return () => { unsubscribe(); unsubscribeOnline(); state.remove(); void supabase.removeChannel(channel); void cancelStreakReminders(userId, true); };
   }, [userId, queryClient, watch]);
-  return { ...query, refresh, setTimeZone, acknowledge, acknowledgeEntry };
+  return { ...query, refresh, acknowledge, acknowledgeEntry };
 }

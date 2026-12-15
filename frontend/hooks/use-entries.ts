@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { TABLES } from '@/constants/supabase';
 import { deviceStorage } from '@/services/device-storage';
 import { EntryWithProfile } from '@/types/entries';
+import { XpService } from '@/services/xp-service';
 
 type Entry = Database['public']['Tables']['entries']['Row'];
 type EntryInsert = Database['public']['Tables']['entries']['Insert'];
@@ -180,6 +181,7 @@ export function useEntries(userId?: string): UseEntriesResult {
   const createEntryMutation = useMutation({
     mutationFn: async (entryData: EntryInsert) => {
       if (!userId) throw new Error('User ID is required');
+      await XpService.syncDeviceTimeZone(userId);
       const result = await EntryService.createEntry(userId, entryData);
       if (!result.success) {
         throw new Error(result.error || 'Failed to create entry');
@@ -227,6 +229,7 @@ export function useEntries(userId?: string): UseEntriesResult {
     }
 
     try {
+      await XpService.syncDeviceTimeZone(userId);
       const result = await EntryService.createEntry(userId, entryData);
       if (result.success) {
         queryClient.invalidateQueries({ queryKey: ['entries', userId] });

@@ -6,17 +6,11 @@ import type { EntryMilestone } from '@/lib/entry-milestones/celebration';
 import { entryMilestoneSchema, xpCacheSchema, xpSnapshotSchema, xpTimeZoneSchema, xpUserIdSchema } from '@/lib/validations/xp';
 
 export type XpCache = z.infer<typeof xpCacheSchema>;
-/** The time-zone write succeeded, but the subsequent progress refresh failed. */
-export class TimeZoneSavedRefreshError extends Error {
-  constructor() {
-    super('Time zone saved, but progress could not refresh');
-    this.name = 'TimeZoneSavedRefreshError';
-  }
-}
 const emptyCache = (): XpCache => ({ snapshot: null, fetchedAt: 0, pending: {} });
 const key = (id: string) => `xp_v1_${id}`;
 let lock: Promise<unknown> = Promise.resolve();
 const generations = new Map<string, number>();
+const timeZoneSyncs = new Map<string, Promise<XpCache>>();
 function serialized<T>(operation: () => Promise<T>): Promise<T> {
   const next = lock.then(operation);
   lock = next.catch(() => undefined);
@@ -40,7 +34,7 @@ export const XpService = {
       const snapshot = cache.snapshot;
       let streak = 1;
       if (snapshot?.last_entry_date) {
-        const zone = snapshot.time_zone || 'UTC';
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || snapshot.time_zone || 'UTC';
         const parts = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
         const datePart = (type: string) => parts.find(part => part.type === type)?.value;
         const today = `${datePart('year')}-${datePart('month')}-${datePart('day')}`;
@@ -96,8 +90,27 @@ export const XpService = {
     xpUserIdSchema.parse(userId); xpTimeZoneSchema.parse(timeZone);
     const { error } = await (supabase.rpc as any)('set_xp_time_zone', { p_time_zone: timeZone, p_initialize: initialize });
     if (error) throw error;
-    try { return await this.refresh(userId); }
-    catch { throw new TimeZoneSavedRefreshError(); }
+    return this.refresh(userId);
+  },
+  async syncDeviceTimeZone(userId: string): Promise<XpCache> {
+    xpUserIdSchema.parse(userId);
+    const existing = timeZoneSyncs.get(userId);
+    if (existing) return existing;
+    const sync = (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.user.id !== userId) throw new Error('XP account mismatch');
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (!zone) throw new Error('Unable to detect device time zone');
+      xpTimeZoneSchema.parse(zone);
+      const current = await this.refresh(userId);
+      if (current.snapshot?.time_zone === zone) return current;
+      const { data: latest } = await supabase.auth.getSession();
+      if (latest.session?.user.id !== userId) throw new Error('XP account mismatch');
+      return this.setTimeZone(userId, zone);
+    })();
+    timeZoneSyncs.set(userId, sync);
+    try { return await sync; }
+    finally { if (timeZoneSyncs.get(userId) === sync) timeZoneSyncs.delete(userId); }
   },
   async acknowledge(userId: string, level: number) {
     xpUserIdSchema.parse(userId); z.number().int().min(1).max(9).parse(level);

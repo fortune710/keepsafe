@@ -3,6 +3,9 @@ import { retryEntryProcessing, scheduleEntryProcessing } from '../background-tas
 import { EntryService } from '../entry-service';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { deviceStorage } from '../device-storage';
+import { XpService } from '../xp-service';
+
+jest.mock('../xp-service', () => ({ XpService: { syncDeviceTimeZone: jest.fn().mockResolvedValue({}), estimate: jest.fn().mockResolvedValue(undefined), refresh: jest.fn().mockResolvedValue({}), discard: jest.fn().mockResolvedValue(undefined), cached: jest.fn().mockResolvedValue({ snapshot: null }) } }));
 
 jest.mock('@/lib/supabase', () => ({
   supabase: {
@@ -45,6 +48,7 @@ test('assigns queued entries to the user’s default diary', async () => {
   await waitFor(() => expect(EntryService.createEntry).toHaveBeenCalledWith(
     'user-1', expect.objectContaining({ user_id: 'user-1', diary_id: 'user-1' })
   ));
+  expect((XpService.syncDeviceTimeZone as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan((EntryService.createEntry as jest.Mock).mock.invocationCallOrder[0]);
 });
 
 test('preserves the selected diary when processing an entry', async () => {

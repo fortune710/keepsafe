@@ -1,6 +1,7 @@
 import { startForegroundQueueProcessor } from '../background-task-manager';
 import { EntryService } from '../entry-service';
 import { TimeCapsuleService } from '../time-capsule-service';
+jest.mock('../xp-service', () => ({ XpService: { syncDeviceTimeZone: jest.fn().mockResolvedValue({}), refresh: jest.fn().mockResolvedValue({}), discard: jest.fn().mockResolvedValue(undefined), cached: jest.fn().mockResolvedValue({ snapshot: null }) } }));
 
 const mockTask = { entryId: 'capsule-entry', userId: 'user-1', diaryId: 'diary-capsule', capture: { id: 'capture-1', type: 'photo' as const, uri: 'file://photo.jpg', timestamp: new Date() }, textContent: '', isPrivate: true, isEveryone: false, selectedFriends: [], attachments: [], idempotencyKey: 'capsule-key', timeCapsule: { revealType: 'date' as const, unlockAt: '2030-01-01' } };
 jest.mock('@/lib/supabase', () => ({ supabase: { storage: { from: () => ({ upload: jest.fn().mockResolvedValue({ data: { path: 'file.jpg' }, error: null }), getPublicUrl: () => ({ data: { publicUrl: 'https://example.com/file.jpg' } }) }) } } }));
