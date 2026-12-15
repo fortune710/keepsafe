@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
-import { View, Text, Image, TouchableOpacity, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { Colors } from '@/lib/constants';
-import { getDefaultAvatarUrl } from '@/lib/utils';
-import { useAuthContext } from '@/providers/auth-provider';
+import { UserAvatar } from '@/components/user-avatar';
 import { CircleIconButton } from '@/components/ui/circle-icon-button';
 import { DiaryAiIcon } from '@/components/icons/diary-ai-icon';
 import { DiaryCoverCard } from '@/components/vault/diary-cover-card';
+import { useDiaryTransition } from '@/components/vault/diary-transition';
 import { TimeCapsuleList } from '@/components/vault/time-capsule-list';
 import { CreateDiarySheet } from '@/components/vault/create-diary-sheet';
 import { useDiaries } from '@/hooks/use-diaries';
@@ -29,7 +29,7 @@ const CHIPS: { key: HubChip; label: string }[] = [
 
 export default function DiaryHubScreen() {
   const router = useRouter();
-  const { profile } = useAuthContext();
+  const transition = useDiaryTransition();
   const [activeChip, setActiveChip] = useState<HubChip>('diaries');
   const [isCreateSheetVisible, setIsCreateSheetVisible] = useState(false);
   const [selectedDiary, setSelectedDiary] = useState<Diary | null>(null);
@@ -45,12 +45,7 @@ export default function DiaryHubScreen() {
     <View style={styles.container}>
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <Image
-            source={{
-              uri: profile?.avatar_url || getDefaultAvatarUrl(profile?.full_name || 'You'),
-            }}
-            style={styles.avatar}
-          />
+          <UserAvatar style={styles.avatar} />
           <Text style={styles.headerTitle}>Diary</Text>
         </View>
 
@@ -104,7 +99,11 @@ export default function DiaryHubScreen() {
                 title={item.name}
                 color={item.color || item.cover_color}
                 diaryStyle={item.style}
-                onPress={(source) => router.push({
+                hidden={transition?.session?.diaryId === item.id}
+                registerCover={transition?.registerCover}
+                onPress={(source) => {
+                  if (source && source.width > 0 && source.height > 0 && transition && !transition.begin({ diaryId: item.id, color: item.color || item.cover_color || '#F59E0B', diaryStyle: item.style, source })) return;
+                  router.push({
                   pathname: '/diary/entries',
                   params: {
                     diaryId: item.id,
@@ -116,7 +115,7 @@ export default function DiaryHubScreen() {
                     transitionWidth: source?.width,
                     transitionHeight: source?.height,
                   },
-                })}
+                }); }}
                 onLongPress={() => setSelectedDiary(item)}
               />
             )}

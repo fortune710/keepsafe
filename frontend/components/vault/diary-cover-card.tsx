@@ -1,4 +1,4 @@
-import React, { forwardRef, useRef } from 'react';
+import React, { forwardRef, useCallback, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -15,6 +15,8 @@ interface DiaryCoverCardProps {
   diaryStyle?: string;
   onPress: (source: { x: number; y: number; width: number; height: number } | null) => void;
   onLongPress: () => void;
+  hidden?: boolean;
+  registerCover?: (id: string, measure: () => Promise<CoverSource | null>) => () => void;
 }
 
 type CoverSource = { x: number; y: number; width: number; height: number };
@@ -53,10 +55,17 @@ export const DiaryCoverVisual = forwardRef<View, DiaryCoverVisualProps>(function
  * gradient fill from the diary's persistent color) with the title below it, matching the
  * card-grid-with-label-underneath pattern from the reference screenshot.
  */
-export function DiaryCoverCard({ diaryId, title, color = FALLBACK_COLOR, diaryStyle, onPress, onLongPress }: DiaryCoverCardProps) {
+export function DiaryCoverCard({ diaryId, title, color = FALLBACK_COLOR, diaryStyle, onPress, onLongPress, hidden = false, registerCover }: DiaryCoverCardProps) {
   const longPressHandled = useRef(false);
   const coverRef = useRef<View>(null);
   const measuredSource = useRef<CoverSource | null>(null);
+
+  const measureCurrentCover = useCallback(() => new Promise<CoverSource | null>((resolve) => {
+    if (!coverRef.current) { resolve(null); return; }
+    const timeout = setTimeout(() => resolve(null), 250);
+    coverRef.current.measureInWindow((x, y, width, height) => { clearTimeout(timeout); resolve(width > 0 && height > 0 ? { x, y, width, height } : null); });
+  }), []);
+  useEffect(() => registerCover?.(diaryId, measureCurrentCover), [diaryId, measureCurrentCover, registerCover]);
 
   const measureCover = () => {
     measuredSource.current = null;
@@ -76,9 +85,7 @@ export function DiaryCoverCard({ diaryId, title, color = FALLBACK_COLOR, diarySt
       return;
     }
 
-    coverRef.current?.measureInWindow((x, y, width, height) => {
-      onPress({ x, y, width, height });
-    });
+    void measureCurrentCover().then(onPress);
   };
 
   const handleLongPress = () => {
@@ -98,7 +105,7 @@ export function DiaryCoverCard({ diaryId, title, color = FALLBACK_COLOR, diarySt
       accessibilityRole="button"
       accessibilityLabel={`${title}. Double tap to open, or press and hold to edit.`}
     >
-      <DiaryCoverVisual ref={coverRef} color={color} diaryStyle={diaryStyle} />
+      <DiaryCoverVisual ref={coverRef} color={color} diaryStyle={diaryStyle} style={hidden ? { opacity: 0 } : undefined} />
       <Text style={styles.title} numberOfLines={2}>
         {title}
       </Text>

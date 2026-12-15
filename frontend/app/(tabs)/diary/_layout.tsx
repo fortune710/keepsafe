@@ -1,12 +1,16 @@
 import { Stack } from 'expo-router';
+import { DiaryTransitionProvider, useDiaryTransition } from '@/components/vault/diary-transition';
 
-export default function DiaryLayout() {
+function DiaryNavigator() {
+  const transition = useDiaryTransition();
   return (
-    <Stack
-      screenOptions={{ headerShown: false }}
-    >
+    <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
-      <Stack.Screen name="entries" options={{ animation: 'none' }} />
+      <Stack.Screen name="entries" options={{ animation: transition?.session ? 'none' : 'fade', gestureEnabled: false }} />
     </Stack>
   );
+}
+
+export default function DiaryLayout() {
+  return <DiaryTransitionProvider><DiaryNavigator /></DiaryTransitionProvider>;
 }

@@ -1,6 +1,10 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Pressable, Alert, Image } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Pressable, Alert, Platform } from 'react-native';
+import { Image } from 'expo-image';
+import { useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
+import { usePreventRemove } from 'expo-router/react-navigation';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import Animated from 'react-native-reanimated';
 import { useUserEntries } from '@/hooks/use-user-entries';
 import { usePopupParams } from '@/hooks/use-popup-params';
@@ -32,7 +36,7 @@ import { getDefaultAvatarUrl } from '@/lib/utils';
 import EmptyFriendVault from '@/components/vault/empty-friend-vault';
 import { deviceStorage } from '@/services/device-storage';
 import { posthog } from '@/constants/posthog';
-import { DiaryOpeningTransition } from '@/components/vault/diary-opening-transition';
+import { useDiaryTransition } from '@/components/vault/diary-transition';
 import { EditDiarySheet } from '@/components/vault/edit-diary-sheet';
 import { useDiaries } from '@/hooks/use-diaries';
 
@@ -40,23 +44,45 @@ const MUSIC_PLAYER_ANIMATION_DURATION = 300;
 const MUSIC_PLAYER_CLEANUP_DELAY = MUSIC_PLAYER_ANIMATION_DURATION + 50;
 
 export default function DiaryEntriesScreen() {
-  const params = useLocalSearchParams<{ color?: string; style?: string; transitionX?: string; transitionY?: string; transitionWidth?: string; transitionHeight?: string }>();
-  const source = useMemo(() => {
-    const [x, y, width, height] = [params.transitionX, params.transitionY, params.transitionWidth, params.transitionHeight].map(Number);
-    return [x, y, width, height].every(Number.isFinite) && width > 0 && height > 0 ? { x, y, width, height } : null;
-  }, [params.transitionX, params.transitionY, params.transitionWidth, params.transitionHeight]);
-  const playedRef = useRef(false);
-  const [ready, setReady] = useState(!source);
-  const complete = useCallback(() => setReady(true), []);
-  return (
-    <View style={styles.container}>
-      {ready && <DiaryEntriesContent />}
-      <DiaryOpeningTransition color={params.color || '#F59E0B'} diaryStyle={params.style} source={source} playedRef={playedRef} onComplete={complete} />
+  const params = useLocalSearchParams<{ diaryId?: string | string[] }>();
+  const diaryId = Array.isArray(params.diaryId) ? params.diaryId[0] : params.diaryId;
+  const transition = useDiaryTransition();
+  const navigation = useNavigation();
+  const router = useRouter();
+  const [pendingAction, setPendingAction] = useState<any>(null);
+  const [entriesLoaded, setEntriesLoaded] = useState(false);
+  const allowRemoval = useRef(false);
+  const ownedSession = Boolean(diaryId && transition?.session?.diaryId === diaryId);
+  usePreventRemove(ownedSession && !pendingAction, ({ data }) => {
+    if (allowRemoval.current) return;
+    if (!['GO_BACK', 'POP', 'POP_TO_TOP'].includes(data.action.type)) {
+      transition?.cancel();
+      allowRemoval.current = true;
+      setPendingAction(data.action);
+      return;
+    }
+    if (transition?.phase === 'closing') return;
+    if (!transition?.close(diaryId!, () => { allowRemoval.current = true; setPendingAction(data.action); })) {
+      allowRemoval.current = true;
+      setPendingAction(data.action);
+    }
+  });
+  useEffect(() => { if (pendingAction) navigation.dispatch(pendingAction); }, [navigation, pendingAction]);
+  const goBack = useCallback(() => router.back(), [router]);
+  const edgeSwipe = useMemo(() => Gesture.Pan().activeOffsetX(12).failOffsetY([-20, 20]).onEnd((event, success) => {
+    if (success && (event.translationX > 60 || event.velocityX > 500)) runOnJS(goBack)();
+  }), [goBack]);
+  const onLoaded = useCallback(() => { setEntriesLoaded(true); if (diaryId) transition?.contentReady(diaryId); }, [diaryId, transition?.contentReady]);
+  const opening = ownedSession && transition?.phase !== 'open' && transition?.phase !== 'closing';
+  return <View style={styles.container}>
+    <View style={{ flex: 1, opacity: opening && entriesLoaded ? 0 : 1 }} pointerEvents={opening ? 'none' : 'auto'} accessibilityElementsHidden={opening} importantForAccessibility={opening ? 'no-hide-descendants' : 'auto'}>
+      <DiaryEntriesContent onLoaded={onLoaded} />
     </View>
-  );
+    {Platform.OS === 'ios' && <GestureDetector gesture={edgeSwipe}><View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: 0, top: 110, bottom: 0, width: 24 }} /></GestureDetector>}
+  </View>;
 }
 
-function DiaryEntriesContent() {
+function DiaryEntriesContent({ onLoaded }: { onLoaded: () => void }) {
   const { profile, user } = useAuthContext();
   const router = useRouter();
   const params = useLocalSearchParams<{
@@ -72,6 +98,19 @@ function DiaryEntriesContent() {
   }>();
   const selectedFriendId = Array.isArray(params.friendId) ? params.friendId[0] : params.friendId;
   const selectedDiaryId = Array.isArray(params.diaryId) ? params.diaryId[0] : params.diaryId;
+  const transition = useDiaryTransition();
+  const ownsTransition = Boolean(selectedDiaryId && transition?.session?.diaryId === selectedDiaryId);
+  const reduceMotion = useReducedMotion();
+  const reveal = useSharedValue(ownsTransition && transition?.phase !== 'open' ? 0 : 1);
+  useEffect(() => {
+    if (ownsTransition && transition?.phase !== 'open') return;
+    reveal.value = withTiming(1, { duration: reduceMotion ? 120 : 300 });
+  }, [ownsTransition, reduceMotion, reveal, transition?.phase]);
+  const headerReveal = useAnimatedStyle(() => ({
+    opacity: reveal.value,
+    transform: [{ translateY: reduceMotion ? 0 : (1 - reveal.value) * -12 }],
+  }));
+  const contentReveal = useAnimatedStyle(() => ({ opacity: reveal.value }));
   const { diaries, updateDiary, isUpdating } = useDiaries();
   const currentDiary = diaries.find((diary) => diary.id === selectedDiaryId) ?? null;
   const diaryName = currentDiary?.name || (Array.isArray(params.title) ? params.title[0] : params.title)?.trim();
@@ -99,6 +138,7 @@ function DiaryEntriesContent() {
     markEntriesAsSeen,
     loadMore,
   } = useUserEntries(selectedFriendId, selectedDiaryId);
+  useEffect(() => { if (!isLoading) onLoaded(); }, [isLoading, onLoaded]);
   const { selectedEntryId, popupType, isPopupVisible, hidePopup } = usePopupParams();
   const reportedPostIdSet = useMemo(() => new Set(reportedPostIds), [reportedPostIds]);
   const [blockedUserIds, setBlockedUserIds] = useState<Set<string>>(new Set());
@@ -349,8 +389,8 @@ function DiaryEntriesContent() {
   };
 
   const renderHeader = (showFilter: boolean) => (
-    <View
-      style={styles.header}
+    <Animated.View
+      style={[styles.header, headerReveal]}
       pointerEvents="box-none"
       onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
     >
@@ -396,7 +436,7 @@ function DiaryEntriesContent() {
           )}
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 
   const diaryMenuOverlays = (
@@ -432,14 +472,19 @@ function DiaryEntriesContent() {
       <View style={styles.container}>
         {renderHeader(false)}
         {diaryMenuOverlays}
-        <View style={styles.emptyContainer}>
-          <Image
-            source={require('@/assets/illustrations/empty-diary.png')}
-            style={styles.emptyIllustration}
-            resizeMode="contain"
-            accessibilityIgnoresInvertColors
-            accessible={false}
-          />
+        <Animated.View style={[styles.emptyContainer, contentReveal]}>
+          <View style={styles.emptyIllustration}>
+            {(!ownsTransition || transition?.phase === 'open') && (
+              <Image
+                testID="empty-diary-illustration"
+                source={require('@/assets/illustrations/empty-diary.png')}
+                style={StyleSheet.absoluteFill}
+                contentFit="contain"
+                accessibilityIgnoresInvertColors
+                accessible={false}
+              />
+            )}
+          </View>
           <Text style={styles.emptyText}>No entries in {diaryName || 'this diary'}</Text>
           <Text style={styles.emptySubtext}>Capture memories to see them here.</Text>
           <TouchableOpacity
@@ -448,7 +493,7 @@ function DiaryEntriesContent() {
           >
             <Text style={styles.captureButtonText}>Start Capturing</Text>
           </TouchableOpacity>
-        </View>
+        </Animated.View>
       </View>
     );
   }
@@ -459,7 +504,7 @@ function DiaryEntriesContent() {
         {renderHeader(true)}
         {diaryMenuOverlays}
 
-        <View style={styles.content}>
+        <Animated.View style={[styles.content, contentReveal]}>
           <FlashList
             ref={flashListRef}
             data={listEntries}
@@ -516,7 +561,7 @@ function DiaryEntriesContent() {
               );
             }}
           />
-        </View>
+        </Animated.View>
 
         {unseenEntryIds.size > 0 && (
           <NewEntriesIndicator
