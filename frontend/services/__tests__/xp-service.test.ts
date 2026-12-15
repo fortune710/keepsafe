@@ -60,6 +60,13 @@ test('does not update a streak when the device time zone cannot be detected', as
   } finally { spy.mockRestore(); }
 });
 
+test('keeps the provisional multiplier when the stored streak day is ahead of the device day', async () => {
+  (supabase.rpc as jest.Mock).mockResolvedValueOnce({ data: { ...snapshot(1, 10), current_streak: 5, last_entry_date: '9999-12-31' }, error: null });
+  await XpService.refresh(user);
+  await XpService.estimate(user, entry);
+  expect((await XpService.cached(user)).pending[entry]).toBe(15);
+});
+
 test('reconciles confirmed awards without discarding unrelated pending entries', async () => {
   await Promise.all([XpService.estimate(user, entry), XpService.estimate(user, otherEntry)]);
   (supabase.rpc as jest.Mock).mockResolvedValue({ data: snapshot(1, 10, [entry]), error: null });

@@ -39,7 +39,7 @@ export const XpService = {
         const datePart = (type: string) => parts.find(part => part.type === type)?.value;
         const today = `${datePart('year')}-${datePart('month')}-${datePart('day')}`;
         const difference = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${snapshot.last_entry_date}T00:00:00Z`)) / 86400000);
-        if (difference === 0) streak = Math.max(1, snapshot.current_streak ?? 1);
+        if (difference <= 0) streak = Math.max(1, snapshot.current_streak ?? 1);
         if (difference === 1) streak = (snapshot.current_streak ?? 0) + 1;
       }
       cache.pending[entryId] = Math.round(10 * streakMultiplier(streak));
