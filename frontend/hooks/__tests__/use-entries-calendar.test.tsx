@@ -4,9 +4,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEntries } from '../use-entries';
 import { deviceStorage } from '@/services/device-storage';
 import { EntryService } from '@/services/entry-service';
+import { XpService } from '@/services/xp-service';
 
 let mockEntriesChanged: ((event: { userId: string }) => void) | undefined;
-jest.mock('@/services/entry-service', () => ({ EntryService: { getEntries: jest.fn().mockResolvedValue([]) } }));
+jest.mock('@/services/entry-service', () => ({ EntryService: { getEntries: jest.fn().mockResolvedValue([]), createEntry: jest.fn().mockResolvedValue({ success: true }) } }));
+jest.mock('@/services/xp-service', () => ({ XpService: { syncDeviceTimeZone: jest.fn().mockResolvedValue({}) } }));
 jest.mock('@/services/device-storage', () => ({ deviceStorage: {
   on: jest.fn((event, callback) => { if (event === 'entriesChanged') mockEntriesChanged = callback; return jest.fn(); }),
   getEntries: jest.fn(),
@@ -15,9 +17,31 @@ jest.mock('@/services/device-storage', () => ({ deviceStorage: {
 jest.mock('@/lib/supabase', () => ({ supabase: { channel: () => ({ on() { return this; }, subscribe() { return this; }, unsubscribe() {} }) } }));
 
 beforeEach(() => {
+  (XpService.syncDeviceTimeZone as jest.Mock).mockReset().mockResolvedValue({});
+  (EntryService.createEntry as jest.Mock).mockClear();
   (deviceStorage.peekEntries as jest.Mock).mockReset().mockReturnValue(null);
   (deviceStorage.getEntries as jest.Mock).mockReset().mockResolvedValue(null);
   (EntryService.getEntries as jest.Mock).mockReset().mockResolvedValue([]);
+});
+
+test('syncs the device time zone before creating an entry directly', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => useEntries('user-1'), { wrapper });
+  await act(async () => { await result.current.createEntry({} as any); });
+  expect(XpService.syncDeviceTimeZone).toHaveBeenCalledWith('user-1');
+  expect((XpService.syncDeviceTimeZone as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan((EntryService.createEntry as jest.Mock).mock.invocationCallOrder[0]);
+});
+
+test('does not create an entry when the time zone cannot be synced', async () => {
+  (XpService.syncDeviceTimeZone as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => useEntries('user-1'), { wrapper });
+  let response: { success: boolean } | undefined;
+  await act(async () => { response = await result.current.createEntry({} as any); });
+  expect(response?.success).toBe(false);
+  expect(EntryService.createEntry).not.toHaveBeenCalled();
 });
 
 test('shows the signed-in user’s cached entries while the network request is pending', async () => {

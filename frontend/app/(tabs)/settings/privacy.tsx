@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Switch, Alert, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Alert, Pressable, ActivityIndicator } from 'react-native';
+import { Switch } from '@/src/components/switch/switch';
 import { router } from 'expo-router';
 import { Shield, Eye, Lock, Trash2, Download, Bell } from 'lucide-react-native';
 import { BackButton } from '@/components/back-button';
@@ -32,14 +33,14 @@ const DEFAULT_SETTINGS: PrivacySetting[] = [
   {
     id: PrivacySettings.AUTO_SHARE,
     title: 'Auto-Share New Moments',
-    description: 'Automatically share new captures with friends',
+    description: 'Share new captures with friends',
     icon: Shield,
     enabled: false,
   },
   {
     id: PrivacySettings.LOCATION_SHARE,
     title: 'Location Sharing',
-    description: 'Include location data in your moments',
+    description: 'Add location to moments',
     icon: Lock,
     enabled: true,
   },
@@ -378,11 +379,10 @@ export default function PrivacyScreen() {
                   </View>
 
                   <Switch
+                    accessibilityLabel={setting.title}
                     disabled={isSaving || isLoading}
-                    value={setting.enabled}
-                    onValueChange={() => toggleSetting(setting.id)}
-                    trackColor={{ false: '#E5E7EB', true: '#C7D2FE' }}
-                    thumbColor={setting.enabled ? '#8B5CF6' : '#F3F4F6'}
+                    checked={setting.enabled}
+                    onCheckedChange={() => toggleSetting(setting.id)}
                   />
                 </View>
               );
@@ -392,14 +392,12 @@ export default function PrivacyScreen() {
               <View style={styles.iconContainer}><Bell color={OPTION_ICON_COLOR} size={20} /></View>
               <View style={styles.settingContent}>
                 <Text style={styles.settingTitle}>Streak reminders</Text>
-                <Text style={styles.settingDescription}>Remind me to keep my streak going</Text>
+                <Text style={styles.settingDescription}>Reminders to keep your streak</Text>
                 {notificationError && <Text accessibilityRole="alert" style={styles.settingDescription}>Could not save notification settings. Please try again.</Text>}
               </View>
               <Switch accessibilityLabel="Streak reminders" disabled={notificationsLoading || notificationsSaving}
-                value={notifications[NotificationSettings.STREAK_REMINDERS]}
-                onValueChange={() => toggleNotification(NotificationSettings.STREAK_REMINDERS)}
-                trackColor={{ false: '#E5E7EB', true: '#C7D2FE' }}
-                thumbColor={notifications[NotificationSettings.STREAK_REMINDERS] ? '#8B5CF6' : '#F3F4F6'} />
+                checked={notifications[NotificationSettings.STREAK_REMINDERS]}
+                onCheckedChange={() => toggleNotification(NotificationSettings.STREAK_REMINDERS)} />
             </View>
             <Pressable
               accessibilityRole='button'
@@ -415,7 +413,7 @@ export default function PrivacyScreen() {
 
               <View style={styles.settingContent}>
                 <Text style={styles.settingTitle}>Blocked Users</Text>
-                <Text style={styles.settingDescription}>Manage users you have blocked</Text>
+                <Text style={styles.settingDescription}>Manage blocked users</Text>
               </View>
             </Pressable>
           </View>
@@ -437,7 +435,7 @@ export default function PrivacyScreen() {
               <Text style={styles.actionTitle}>
                 {isExporting ? 'Exporting Data...' : 'Export My Data'}
               </Text>
-              <Text style={styles.actionDescription}>Download all your moments and data</Text>
+              <Text style={styles.actionDescription}>Download your moments and data</Text>
             </View>
           </TouchableOpacity>
 

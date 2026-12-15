@@ -295,6 +295,8 @@ export async function startForegroundQueueProcessor(): Promise<void> {
       attempted.add(next.idempotencyKey);
       try {
         logger.info('Processing entry in foreground:', next.entryId);
+        // The server assigns the streak day at insertion, so update the zone first.
+        await XpService.syncDeviceTimeZone(next.userId);
         const result = await processEntry(next);
         if (!result.success) {
           // Keep transient failures in the persisted queue and keep their XP provisional.

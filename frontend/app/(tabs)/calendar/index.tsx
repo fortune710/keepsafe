@@ -1,5 +1,13 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Image, StyleSheet, ActivityIndicator, LayoutChangeEvent } from 'react-native';
+import React, { useRef, useState } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Image,
+  StyleSheet,
+  ActivityIndicator,
+  LayoutChangeEvent,
+} from 'react-native';
 import { Flame } from 'lucide-react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -9,12 +17,25 @@ import { MILESTONES, milestoneForXp, THRESHOLDS } from '@/lib/xp/progression';
 import { useAuthContext } from '@/providers/auth-provider';
 import { verticalScale } from 'react-native-size-matters';
 import { FlashList } from '@shopify/flash-list';
-import { calendarDateKey, formatMonthYear, formatDateWithoutYear, generateMonths, getDaysInMonth, hasEntries, dayNames, getDefaultAvatarUrl } from '@/lib/utils';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  calendarDateKey,
+  formatMonthYear,
+  formatDateWithoutYear,
+  generateMonths,
+  getDaysInMonth,
+  hasEntries,
+  dayNames,
+  getDefaultAvatarUrl,
+} from '@/lib/utils';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { useTimezone } from '@/hooks/use-timezone';
 import { Colors } from '@/lib/constants';
 import { TAB_BAR_CONTENT_PADDING } from '@/constants/tab-bar';
 import { HeaderFade } from '@/components/ui/header-fade';
+import { useJourneyTransition } from '@/components/calendar/journey-transition';
 
 export default function CalendarScreen() {
   const { user, profile } = useAuthContext();
@@ -22,12 +43,15 @@ export default function CalendarScreen() {
   const xp = useXpProgress(false);
   const snapshot = xp.data?.snapshot;
   const currentStreak = snapshot?.current_streak ?? 0;
-  const names = snapshot?.milestones.map(item => item.name) ?? MILESTONES;
-  const thresholds = snapshot?.milestones.map(item => item.threshold) ?? THRESHOLDS;
+  const names = snapshot?.milestones.map((item) => item.name) ?? MILESTONES;
+  const thresholds =
+    snapshot?.milestones.map((item) => item.threshold) ?? THRESHOLDS;
   const level = milestoneForXp(snapshot?.total_xp ?? 0, thresholds);
   const { getLocalDateString } = useTimezone();
   const insets = useSafeAreaInsets();
   const [headerHeight, setHeaderHeight] = useState(0);
+  const journeyTransition = useJourneyTransition();
+  const journeyCard = useRef<View>(null);
 
   const handleHeaderLayout = (event: LayoutChangeEvent) => {
     setHeaderHeight(event.nativeEvent.layout.height);
@@ -41,15 +65,13 @@ export default function CalendarScreen() {
   const entriesData = React.useMemo(() => {
     const data: { [key: string]: number } = {};
 
-    entries.forEach(entry => {
+    entries.forEach((entry) => {
       const dateKey = getLocalDateString(entry.created_at);
       data[dateKey] = (data[dateKey] || 0) + 1;
     });
 
     return data;
   }, [entries, getLocalDateString]);
-
-
 
   const months = generateMonths();
 
@@ -59,81 +81,103 @@ export default function CalendarScreen() {
     if (hasEntries(day, monthDate, entriesData)) {
       router.push({
         pathname: '/calendar/day',
-        params: { date: dateString }
+        params: { date: dateString },
       });
     }
   };
 
   //TODO: Break page down into multiple components using composition
 
-
   return (
     <View style={styles.container}>
       <StatusBar style="dark" />
       <SafeAreaView style={styles.container}>
         <View style={styles.body}>
-          {
-            isLoading ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color="#8B5CF6" />
-                <Text style={styles.loadingText}>Loading your entries...</Text>
-              </View>
-            ) :
-              <FlashList
-                contentContainerStyle={[styles.scrollContent, { paddingTop: headerHeight + 20 }]}
-                data={months}
-                keyExtractor={(month) => month.toISOString()}
-                maintainVisibleContentPosition={{ startRenderingFromBottom: true }}
-                renderItem={({ item: monthDate, index }) => {
-                  const days = getDaysInMonth(monthDate);
+          {isLoading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color="#8B5CF6" />
+              <Text style={styles.loadingText}>Loading your entries...</Text>
+            </View>
+          ) : (
+            <FlashList
+              contentContainerStyle={[
+                styles.scrollContent,
+                { paddingTop: headerHeight + 20 },
+              ]}
+              data={months}
+              keyExtractor={(month) => month.toISOString()}
+              maintainVisibleContentPosition={{
+                startRenderingFromBottom: true,
+              }}
+              renderItem={({ item: monthDate, index }) => {
+                const days = getDaysInMonth(monthDate);
 
-                  return (
-                    <View key={index} style={styles.monthCard}>
-                      <View style={styles.monthHeader}>
-                        <Text style={styles.monthTitle}>{formatMonthYear(monthDate)}</Text>
+                return (
+                  <View key={index} style={styles.monthCard}>
+                    <View style={styles.monthHeader}>
+                      <Text style={styles.monthTitle}>
+                        {formatMonthYear(monthDate)}
+                      </Text>
+                    </View>
+
+                    <View style={styles.calendar}>
+                      <View style={styles.dayNamesRow}>
+                        {dayNames.map((dayName) => (
+                          <Text key={dayName} style={styles.dayName}>
+                            {dayName}
+                          </Text>
+                        ))}
                       </View>
 
-                      <View style={styles.calendar}>
-                        <View style={styles.dayNamesRow}>
-                          {dayNames.map(dayName => (
-                            <Text key={dayName} style={styles.dayName}>{dayName}</Text>
-                          ))}
-                        </View>
-
-                        <View style={styles.daysGrid}>
-                          {days.map((day, dayIndex) => (
-                            <TouchableOpacity
-                              key={dayIndex}
-                              style={styles.dayCell}
-                              disabled={day === null || !hasEntries(day, monthDate, entriesData)}
-                              onPress={() => day && handleDayPress(day, monthDate)}
-                            >
-                              {day && (
-                                <View style={styles.dayContent}>
-                                  {hasEntries(day, monthDate, entriesData) ? (
-                                    <View style={styles.dayNumberCircle}>
-                                      <Text style={styles.dayNumberActive}>{day}</Text>
-                                    </View>
-                                  ) : day === today.getDate() &&
-                                      monthDate.getMonth() === today.getMonth() &&
-                                      monthDate.getFullYear() === today.getFullYear() ? (
-                                    <View style={[styles.dayNumberCircle, styles.todayCircle]}>
-                                      <Text style={styles.todayNumber}>{day}</Text>
-                                    </View>
-                                  ) : (
-                                    <Text style={styles.dayNumber}>{day}</Text>
-                                  )}
-                                </View>
-                              )}
-                            </TouchableOpacity>
-                          ))}
-                        </View>
+                      <View style={styles.daysGrid}>
+                        {days.map((day, dayIndex) => (
+                          <TouchableOpacity
+                            key={dayIndex}
+                            style={styles.dayCell}
+                            disabled={
+                              day === null ||
+                              !hasEntries(day, monthDate, entriesData)
+                            }
+                            onPress={() =>
+                              day && handleDayPress(day, monthDate)
+                            }
+                          >
+                            {day && (
+                              <View style={styles.dayContent}>
+                                {hasEntries(day, monthDate, entriesData) ? (
+                                  <View style={styles.dayNumberCircle}>
+                                    <Text style={styles.dayNumberActive}>
+                                      {day}
+                                    </Text>
+                                  </View>
+                                ) : day === today.getDate() &&
+                                  monthDate.getMonth() === today.getMonth() &&
+                                  monthDate.getFullYear() ===
+                                    today.getFullYear() ? (
+                                  <View
+                                    style={[
+                                      styles.dayNumberCircle,
+                                      styles.todayCircle,
+                                    ]}
+                                  >
+                                    <Text style={styles.todayNumber}>
+                                      {day}
+                                    </Text>
+                                  </View>
+                                ) : (
+                                  <Text style={styles.dayNumber}>{day}</Text>
+                                )}
+                              </View>
+                            )}
+                          </TouchableOpacity>
+                        ))}
                       </View>
                     </View>
-                  );
-                }}
-              />
-          }
+                  </View>
+                );
+              }}
+            />
+          )}
         </View>
 
         <View
@@ -143,7 +187,14 @@ export default function CalendarScreen() {
           <View style={styles.header}>
             <View style={styles.dateStack}>
               <Text style={styles.weekday}>{todayWeekday}</Text>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.title}>{todayDate}</Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                style={styles.title}
+              >
+                {todayDate}
+              </Text>
             </View>
 
             {/* TODO: gate behind `currentStreak > 0` once the design is approved -
@@ -157,14 +208,79 @@ export default function CalendarScreen() {
 
             <TouchableOpacity onPress={() => router.push('/settings')}>
               <Image
-                source={{ uri: profile?.avatar_url || getDefaultAvatarUrl(profile?.full_name || '') }}
+                source={{
+                  uri:
+                    profile?.avatar_url ||
+                    getDefaultAvatarUrl(profile?.full_name || ''),
+                }}
                 style={styles.avatar}
               />
             </TouchableOpacity>
           </View>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="View journey progress" style={styles.progressCard} onPress={() => router.push('/calendar/progress')}>
-            <View><Text style={styles.progressLabel}>YOUR JOURNEY</Text><Text style={styles.progressTitle}>{snapshot ? names[level] : xp.isPending ? "Loading…" : "Progress unavailable"}</Text></View>
-            <View style={{ alignItems: 'flex-end' }}><Text style={styles.progressCount}>{snapshot ? `${snapshot.total_xp} XP` : ""}</Text><Text style={styles.progressDetail}>{!snapshot ? '' : level === 9 ? 'Journey complete' : `${thresholds[level + 1] - snapshot.total_xp} XP to ${names[level + 1]}`}</Text></View>
+          <TouchableOpacity
+            ref={journeyCard}
+            activeOpacity={1}
+            accessibilityRole="button"
+            accessibilityLabel="View journey progress"
+            style={[
+              styles.progressCard,
+              journeyTransition?.active && { opacity: 0 },
+            ]}
+            onPress={() => {
+              const navigate = () => router.push('/calendar/progress');
+              if (!journeyTransition || !journeyCard.current) {
+                navigate();
+                return;
+              }
+              journeyTransition.measure(journeyCard.current, (rect) => {
+                if (!rect) {
+                  navigate();
+                  return;
+                }
+                journeyTransition.begin(
+                  rect,
+                  {
+                    label: snapshot
+                      ? names[level]
+                      : xp.isPending
+                        ? 'Loading…'
+                        : 'Progress unavailable',
+                    count: snapshot
+                      ? `${snapshot.total_xp.toLocaleString()} XP`
+                      : '',
+                    detail: !snapshot
+                      ? ''
+                      : level === 9
+                        ? 'Journey complete'
+                        : `${thresholds[level + 1] - snapshot.total_xp} XP to ${names[level + 1]}`,
+                  },
+                  navigate,
+                );
+              });
+            }}
+          >
+            <View>
+              <Text style={styles.progressLabel}>YOUR JOURNEY</Text>
+              <Text style={styles.progressTitle}>
+                {snapshot
+                  ? names[level]
+                  : xp.isPending
+                    ? 'Loading…'
+                    : 'Progress unavailable'}
+              </Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={styles.progressCount}>
+                {snapshot ? `${snapshot.total_xp.toLocaleString()} XP` : ''}
+              </Text>
+              <Text style={styles.progressDetail}>
+                {!snapshot
+                  ? ''
+                  : level === 9
+                    ? 'Journey complete'
+                    : `${thresholds[level + 1] - snapshot.total_xp} XP to ${names[level + 1]}`}
+              </Text>
+            </View>
           </TouchableOpacity>
         </View>
 
@@ -177,10 +293,33 @@ export default function CalendarScreen() {
 }
 
 const styles = StyleSheet.create({
-  progressCard: { marginHorizontal: 20, marginBottom: 10, padding: 15, borderRadius: 16, backgroundColor: Colors.primary, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  progressLabel: { color: Colors.white, fontSize: 10, letterSpacing: 1.4, fontFamily: 'Figtree-SemiBold' },
-  progressTitle: { color: '#FFFDF4', fontSize: 19, fontFamily: 'Fraunces-SemiBold', marginTop: 3 },
-  progressCount: { color: '#FFFDF4', fontSize: 20, fontFamily: 'Figtree-SemiBold' },
+  progressCard: {
+    marginHorizontal: 20,
+    marginBottom: 10,
+    padding: 15,
+    borderRadius: 16,
+    backgroundColor: Colors.primary,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  progressLabel: {
+    color: Colors.white,
+    fontSize: 10,
+    letterSpacing: 1.4,
+    fontFamily: 'Figtree-SemiBold',
+  },
+  progressTitle: {
+    color: '#FFFDF4',
+    fontSize: 19,
+    fontFamily: 'Fraunces-SemiBold',
+    marginTop: 3,
+  },
+  progressCount: {
+    color: '#FFFDF4',
+    fontSize: 20,
+    fontFamily: 'Figtree-SemiBold',
+  },
   progressDetail: { color: Colors.white, fontSize: 11, marginTop: 3 },
   container: {
     flex: 1,
@@ -344,5 +483,4 @@ const styles = StyleSheet.create({
     fontFamily: 'Figtree-Medium',
     color: Colors.primary,
   },
-
 });

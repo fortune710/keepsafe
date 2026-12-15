@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Image } from 'expo-image';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { getDefaultAvatarUrl } from '@/lib/utils';
 
 /** Keeps the last loaded portrait visible while its replacement loads. */
-export function FriendAvatar({ uri, previousUri, name }: { uri: string; previousUri?: string; name: string }) {
+export function FriendAvatar({ uri, previousUri, name, style }: { uri: string; previousUri?: string; name: string; style?: StyleProp<ViewStyle> }) {
   const [shown, setShown] = useState<string | null>(null);
   const [candidate, setCandidate] = useState(uri);
   const [failed, setFailed] = useState(false);
@@ -22,7 +22,7 @@ export function FriendAvatar({ uri, previousUri, name }: { uri: string; previous
   }, [uri, previousUri]);
   const fallback = getDefaultAvatarUrl(name || 'U');
   return (
-    <View style={styles.avatar}>
+    <View style={[styles.avatar, style]}>
       {shown && shown !== candidate ? <Image source={{ uri: shown }} cachePolicy="memory-disk" style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} onError={() => {
         setShown(null);
         if (failed && candidate !== fallback) { setFailed(false); setCandidate(fallback); }
