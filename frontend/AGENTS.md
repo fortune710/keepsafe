@@ -42,3 +42,5 @@ doSomething(); // ✅ good
 ```
 
 2. Always removed unused imports
+
+3. Format `app/(tabs)/calendar/index.tsx` and `app/(tabs)/calendar/progress.tsx` with Prettier using `frontend/.prettierrc` whenever they are changed. Keep JSX and style definitions readable; do not compress them onto single lines.
