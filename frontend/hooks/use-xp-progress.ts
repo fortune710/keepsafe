@@ -66,6 +66,7 @@ export function useXpProgress(watch = true) {
       if (changed === userId) { queryClient.setQueryData(['xp', userId], value); reconcile(); }
     });
     const sync = () => { void XpService.syncDeviceTimeZone(userId).catch(() => undefined); };
+    const refreshProgress = () => { void XpService.refresh(userId).catch(() => undefined); };
     sync();
     const unsubscribeOnline = onlineManager.subscribe(online => {
       if (!online) return;
@@ -79,7 +80,7 @@ export function useXpProgress(watch = true) {
       sync();
     });
     const channel = supabase.channel(`xp-progress-${userId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.USER_XP, filter: `user_id=eq.${userId}` }, sync)
+      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.USER_XP, filter: `user_id=eq.${userId}` }, refreshProgress)
       .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.NOTIFICATION_SETTINGS, filter: `user_id=eq.${userId}` }, syncSettings)
       .subscribe(status => { if (status === 'SUBSCRIBED') { sync(); syncSettings(); void startForegroundQueueProcessor(); } });
     return () => { unsubscribe(); unsubscribeOnline(); state.remove(); void supabase.removeChannel(channel); void cancelStreakReminders(userId, true); };
