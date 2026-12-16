@@ -1,6 +1,6 @@
 import { MusicTag } from "@/types/capture";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Image, KeyboardAvoidingView, Text, StyleSheet, View, FlatList } from "react-native";
+import { Alert, Pressable, Text, StyleSheet, View, FlatList } from "react-native";
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { MusicListItem } from "../music/music-list-item";
 import { Input } from "@/components/ui/input";
@@ -11,12 +11,14 @@ interface MusicTabProps {
     isLoading: boolean
     musicQuery: string;
     searchPending?: boolean;
+    error?: boolean;
+    onRetry?: () => void;
     onMusicQueryChange: (query: string) => void;
     musicTags: MusicTag[];
     onSelectMusic: (music: MusicTag) => void;
 }
 
-export default function MusicTab({ isLoading, musicQuery, searchPending = false, onMusicQueryChange, musicTags, onSelectMusic }: MusicTabProps) {
+export default function MusicTab({ isLoading, musicQuery, searchPending = false, error = false, onRetry, onMusicQueryChange, musicTags, onSelectMusic }: MusicTabProps) {
     const player = useAudioPlayer(null, { updateInterval: 100 });
     const status = useAudioPlayerStatus(player);
     const [activeId, setActiveId] = useState<number | null>(null);
@@ -79,18 +81,23 @@ export default function MusicTab({ isLoading, musicQuery, searchPending = false,
         <FlatList
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={
-                <KeyboardAvoidingView behavior="padding">
                     <Input
                         value={musicQuery}
                         onChangeText={onMusicQueryChange}
                         placeholder="Enter music tags..."
                         style={[styles.input]}
-                        autoFocus
                         keyboardType="web-search"
                     />
-                </KeyboardAvoidingView>
             }
-            ListEmptyComponent={<View style={styles.emptyList}><EmptyComponent hasQuery={Boolean(musicQuery.trim())} /></View>}
+            ListEmptyComponent={
+                <View style={styles.emptyContainer}>
+                    <Text style={styles.emptySubtext}>
+                        {error ? 'Could not load songs.' : musicQuery.trim() ? 'No songs found' : 'No songs available right now.'}
+                    </Text>
+                    {!error && musicQuery.trim() ? <Text style={styles.emptySubtext}>Try a different song or artist.</Text> : null}
+                    {error && onRetry ? <Pressable accessibilityRole="button" onPress={onRetry}><Text style={styles.retryText}>Try again</Text></Pressable> : null}
+                </View>
+            }
             data={isLoading || searchPending ? new Array(10) : musicTags}
             renderItem={({ item }) => {
                 if (isLoading || searchPending) return <LoadingComponent />
@@ -117,27 +124,6 @@ export default function MusicTab({ isLoading, musicQuery, searchPending = false,
             contentContainerStyle={styles.listContentContainer}
             style={styles.flashListStyle}
         />
-    )
-}
-
-/**
- * Shows a prompt before searching or guidance when a search has no matches.
- */
-function EmptyComponent({ hasQuery }: { hasQuery: boolean }) {
-    return (
-        <View style={styles.emptyContainer}>
-            <Image
-                source={require("@/assets/illustrations/empty-music.png")}
-                style={styles.emptyIllustration}
-                resizeMode="contain"
-                accessibilityIgnoresInvertColors
-                accessible={false}
-            />
-            <Text style={styles.emptyText}>{hasQuery ? "No songs found" : "Find your music"}</Text>
-            <Text style={styles.emptySubtext}>
-                {hasQuery ? "Try a different song or artist." : "Search for a song or artist to add to your memory."}
-            </Text>
-        </View>
     )
 }
 
@@ -169,27 +155,15 @@ const styles = StyleSheet.create({
         paddingHorizontal: 32,
         paddingVertical: verticalScale(24),
     },
-    emptyList: { flex: 1 },
-    emptyIllustration: {
-        width: scale(150),
-        height: scale(150),
-        marginBottom: verticalScale(12),
-    },
-    emptyText: {
-        fontSize: 20,
-        fontWeight: "600",
-        color: "#1E293B",
-        marginBottom: 8,
-        textAlign: "center",
-    },
     emptySubtext: {
         fontSize: 16,
         color: "#64748B",
         textAlign: "center",
         lineHeight: 22,
     },
+    retryText: { color: '#7C3AED', fontSize: 16, fontWeight: '600', marginTop: 12 },
     listHeader: { marginBottom: 10 },
-    flashListStyle: { paddingVertical: 10, height: verticalScale(570) },
+    flashListStyle: { paddingVertical: 10, height: verticalScale(570), flexShrink: 1 },
     listContentContainer: { flexGrow: 1, paddingVertical: 10, paddingHorizontal: scale(16) },
     loadingMusicItem: {
         display: "flex",

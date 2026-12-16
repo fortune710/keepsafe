@@ -71,7 +71,7 @@ export default function EditorPopover({
     }
   };
 
-  const { musicTags, isLoading } = useMusicTag(musicQuery);
+  const { musicTags, isLoading, error, retry } = useMusicTag(musicTag, musicQuery, isVisible && activeTab === 'music');
   const [selectedStyle, setSelectedStyle] = useState({
     color: "#FFFFFF",
     fontFamily: "Figtree-Regular",
@@ -103,6 +103,7 @@ export default function EditorPopover({
       visible={isVisible}
       onClose={() => onClose(textInput)}
       maxHeight="80%"
+      keyboardBehavior={activeTab === "music" ? "overlay" : "adjust"}
     >
       <View style={styles.tabContent}>
         {activeTab === "text" ? (
@@ -139,7 +140,8 @@ export default function EditorPopover({
           <MusicTab
             isLoading={isLoading}
             musicQuery={musicTag}
-            searchPending={musicTag.trim() !== musicQuery.trim()}
+            error={Boolean(error)}
+            onRetry={() => { void retry(); }}
             onMusicQueryChange={setMusicTag}
             musicTags={musicTags ?? []}
             onSelectMusic={confirmMusicSelection}
@@ -188,6 +190,7 @@ const styles = StyleSheet.create({
   },
   tabContent: {
     marginVertical: verticalScale(0),
+    flexShrink: 1,
   },
   styleButton: {
     padding: 8,
