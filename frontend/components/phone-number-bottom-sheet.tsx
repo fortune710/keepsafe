@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  KeyboardAvoidingView,
+  ScrollView,
 } from 'react-native';
 import { X } from 'lucide-react-native';
 import { scale, verticalScale } from 'react-native-size-matters';
@@ -266,9 +265,7 @@ export default function PhoneNumberBottomSheet({
 
   return (
     <BottomSheet visible={isVisible} onClose={handleSkip}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }}>
         <View style={styles.header}>
           <Text style={styles.title} numberOfLines={1}>
             Add Phone Number
@@ -325,7 +322,7 @@ export default function PhoneNumberBottomSheet({
             </TouchableOpacity>
           )}
         </View>
-      </KeyboardAvoidingView>
+      </ScrollView>
     </BottomSheet>
   );
 }

@@ -1,4 +1,4 @@
-import { View, StyleSheet, Text, TouchableOpacity, FlatList, ActivityIndicator, KeyboardAvoidingView } from "react-native";
+import { View, StyleSheet, Text, TouchableOpacity, FlatList, ActivityIndicator } from "react-native";
 import { Input } from "@/components/ui/input";
 import { useDeviceLocation } from "@/hooks/use-device-location";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -108,14 +108,12 @@ export default function LocationTab({ onSelectLocation }: LocationTabProps) {
 
     return (
         <View style={styles.container}>
-            <KeyboardAvoidingView behavior="padding">
                 <Input
                     value={searchQuery}
                     onChangeText={setSearchQuery}
                     placeholder="Enter location name or address..."
                     style={styles.input}
                 />
-            </KeyboardAvoidingView>
 
             <View style={styles.resultsContainer}>
                 <Text style={styles.sectionTitle}>{getSectionTitle()}</Text>
@@ -196,6 +194,7 @@ export default function LocationTab({ onSelectLocation }: LocationTabProps) {
 const styles = StyleSheet.create({
     container: {
         marginTop: 20,
+        flexShrink: 1,
     },
     label: {
         fontSize: 14,
@@ -204,7 +203,7 @@ const styles = StyleSheet.create({
         marginBottom: 8,
     },
     resultsContainer: {
-        //flex: 1,
+        flexShrink: 1,
         marginTop: verticalScale(10)
     },
     list: {

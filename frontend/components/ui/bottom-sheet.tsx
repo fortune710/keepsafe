@@ -2,6 +2,7 @@ import { ReplayScreenShield } from "@/components/replay-screen-shield";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   createContext,
+  type ComponentProps,
   type ReactNode,
   useCallback,
   useContext,
@@ -107,6 +108,9 @@ type MorphingModalProps = {
   onMountOpen?: () => void;
   contentStyle?: StyleProp<ViewStyle>;
   keyboardAware?: boolean;
+  keyboardTopInset?: number;
+  sheetHeight?: number;
+  sheetMaxHeight?: number;
 };
 
 /**
@@ -129,6 +133,9 @@ function MorphingModal({
   onMountOpen,
   contentStyle,
   keyboardAware = false,
+  keyboardTopInset = 0,
+  sheetHeight,
+  sheetMaxHeight,
 }: MorphingModalProps) {
   const reducedMotion = useReducedMotionPreference();
   const reduce = reducedMotion || disableAnimation;
@@ -247,6 +254,14 @@ function MorphingModal({
     };
   }, [reduce, travel, keyboardAware]);
   const sizeStyle = useAnimatedStyle(() => ({ height: height.value }));
+  const keyboardSizeStyle = useAnimatedStyle(() => {
+    if (!keyboardAware) return {};
+    const available = Math.max(0, window.height - keyboardTopInset - EDGE - Math.max(EDGE, bottomInset - 20) - keyboard.height.value);
+    return {
+      maxHeight: Math.min(sheetMaxHeight ?? available, available),
+      ...(sheetHeight == null ? {} : { height: Math.min(sheetHeight, available) }),
+    };
+  }, [bottomInset, keyboardAware, keyboardTopInset, sheetHeight, sheetMaxHeight, window.height]);
   const scrimStyle = useAnimatedStyle(() => ({
     // The scrim lightens as the card is pulled away.
     opacity:
@@ -293,6 +308,7 @@ function MorphingModal({
                     reduce={reduce}
                     onMeasure={item.exiting ? undefined : onMeasure}
                     contentStyle={contentStyle}
+                    keyboardSizeStyle={keyboardSizeStyle}
                   >
                     {latest.current.get(item.key) ?? item.value}
                   </ViewLayer>
@@ -319,6 +335,7 @@ function ViewLayer({
   onMeasure,
   children,
   contentStyle,
+  keyboardSizeStyle,
 }: {
   appear: boolean;
   exiting: boolean;
@@ -326,6 +343,7 @@ function ViewLayer({
   onMeasure?: (height: number) => void;
   children: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
+  keyboardSizeStyle: ComponentProps<typeof Animated.View>["style"];
 }) {
   const shown = useSharedValue(appear ? 0 : 1);
 
@@ -351,7 +369,7 @@ function ViewLayer({
       accessibilityElementsHidden={exiting}
       importantForAccessibility={exiting ? "no-hide-descendants" : "auto"}
       onLayout={({ nativeEvent }) => onMeasure?.(nativeEvent.layout.height)}
-      style={[styles.view, contentStyle, style]}
+      style={[styles.view, contentStyle, keyboardSizeStyle, style]}
     >
       {children}
     </Animated.View>
@@ -457,10 +475,12 @@ interface BottomSheetProps {
   maxHeight?: number | `${number}%`;
   title?: string;
   accessibilityLabel?: string;
+  /** Whether the keyboard moves and resizes the sheet or covers it. */
+  keyboardBehavior?: 'adjust' | 'overlay';
 }
 
 /** Shared, replay-protected modal sheet with an optional accessible title. */
-export function BottomSheet({ visible, onClose, onDismiss, children, height, maxHeight = '70%', title, accessibilityLabel }: BottomSheetProps) {
+export function BottomSheet({ visible, onClose, onDismiss, children, height, maxHeight = '70%', title, accessibilityLabel, keyboardBehavior = 'adjust' }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const [modalVisible, setModalVisible] = useState(visible);
@@ -502,8 +522,13 @@ export function BottomSheet({ visible, onClose, onDismiss, children, height, max
             }}
             bottomInset={insets.bottom}
             accessibilityLabel={accessibilityLabel ?? title ?? 'Bottom sheet'}
-            keyboardAware
-            contentStyle={{ padding: 0, height: pixels(height), maxHeight: pixels(maxHeight) }}
+            keyboardAware={keyboardBehavior === 'adjust'}
+            keyboardTopInset={insets.top}
+            sheetHeight={pixels(height)}
+            sheetMaxHeight={pixels(maxHeight)}
+            contentStyle={keyboardBehavior === 'overlay'
+              ? { padding: 0, height: pixels(height), maxHeight: pixels(maxHeight) }
+              : { padding: 0 }}
           >
             <View style={sheetStyles.handle} accessibilityElementsHidden importantForAccessibility="no" />
             {title ? <BottomSheetHeader title={title} /> : null}
