@@ -888,7 +888,7 @@ function DetailsContent({ session, onPreviewLayout }: { session?: CaptureSession
 
       <BottomSheet visible={activeSheet === 'timeCapsule'} onClose={() => setActiveSheet(null)} title="Time Capsule" accessibilityLabel="Time Capsule settings" height="70%" maxHeight="70%">
         <View style={styles.diarySheetBody}>
-            <ScrollView ref={timeCapsuleScrollRef} style={styles.diaryListWrapper} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets>
+            <ScrollView ref={timeCapsuleScrollRef} style={styles.diaryListWrapper} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <TimeCapsuleConfig value={editingCapsuleDraft} onChange={setEditingCapsuleDraft} onCustomInputLayout={() => requestAnimationFrame(() => timeCapsuleScrollRef.current?.scrollToEnd({ animated: true }))} />
             </ScrollView>
             <TouchableOpacity

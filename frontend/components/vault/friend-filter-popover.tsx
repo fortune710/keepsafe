@@ -28,7 +28,7 @@ export default function FriendFilterPopover({ isVisible, onClose, options, selec
   };
 
   return (
-    <BottomSheet visible={isVisible} onClose={onClose} title="Filter by friend" height="70%">
+    <BottomSheet visible={isVisible} onClose={onClose} title="Filter by Friend" height="70%">
       <FlatList
         data={[{ id: '', label: 'All friends', username: '', avatarUrl: '' }, ...options]}
         keyExtractor={(item) => item.id || 'all'}

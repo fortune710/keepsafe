@@ -467,6 +467,9 @@ export function BottomSheet({
   }));
 
   const bodyPadding = footer ? footerHeight : bottomInset;
+  const keyboardBodyStyle = useAnimatedStyle(() => ({
+    paddingBottom: bodyPadding + Math.max(0, lift.value - raise.value),
+  }), [bodyPadding]);
   const context = useMemo<SheetContextValue>(
     () => ({
       close,
@@ -547,14 +550,14 @@ export function BottomSheet({
               >
                 <View className="h-1.5 w-10 rounded-full bg-border-strong" />
               </View>
-              <View
+              <Animated.View
                 style={[
                   fit ? styles.fitBody : styles.body,
-                  { paddingBottom: bodyPadding },
+                  keyboardBodyStyle,
                 ]}
               >
                 {children}
-              </View>
+              </Animated.View>
             </SheetContext.Provider>
             {footer ? (
               <Animated.View

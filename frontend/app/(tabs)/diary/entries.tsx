@@ -501,7 +501,7 @@ function DiaryEntriesContent({ onLoaded }: { onLoaded: () => void }) {
 
   return (
     <EntryPage>
-      <Animated.View style={styles.container}>
+      <Animated.View style={[styles.container, selectedFriend && listEntries.length === 0 && styles.emptyPage]}>
         {renderHeader(true)}
         {diaryMenuOverlays}
 
@@ -612,6 +612,7 @@ function DiaryEntriesContent({ onLoaded }: { onLoaded: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  emptyPage: { backgroundColor: '#FFFFFF' },
   container: {
     flex: 1,
   },

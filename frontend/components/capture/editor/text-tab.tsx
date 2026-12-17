@@ -58,7 +58,7 @@ export default function TextTab({ textInput, onTextChange, selectedColor, onColo
           <TabsTrigger value="font" icon={AlignLeft} iconOnly accessibilityLabel="Font">{null}</TabsTrigger>
         </TabsList>
       </Tabs>
-      <View testID="editor-tab-content" style={{ height: colorHeight }}>
+      <View testID="editor-tab-content" style={{ height: colorHeight, flexShrink: 1 }}>
       {activeTab === "text" ? (
         <View style={styles.textContent}>
           <TextInput value={textInput} onChangeText={onTextChange} placeholder="Enter text..." placeholderTextColor="#94A3B8" style={[styles.textInput, { maxHeight: Math.max(100, colorHeight - verticalScale(48)) }]} accessibilityLabel="Text" onFocus={() => setTextFocused(true)} onBlur={() => setTextFocused(false)} multiline scrollEnabled />
@@ -93,7 +93,7 @@ function ColorControls({ title, value, onChange }: { title: string; value: strin
   );
 }
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 16, paddingBottom: verticalScale(16), gap: 12 },
+  container: { paddingHorizontal: 16, paddingBottom: verticalScale(16), gap: 12, flexShrink: 1 },
   colorMeasurement: { position: "absolute", top: 0, left: 16, right: 16, opacity: 0 },
   textContent: { flex: 1 },
   textInput: { minHeight: 100, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: "#E2E8F0", fontSize: 16, color: "#1E293B", textAlignVertical: "top" },

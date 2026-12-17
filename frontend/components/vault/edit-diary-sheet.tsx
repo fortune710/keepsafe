@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { scale, verticalScale } from 'react-native-size-matters';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
@@ -20,6 +20,16 @@ export function EditDiarySheet({ visible, diary, isSaving, onClose, onSave }: Ed
   const [name, setName] = useState('');
   const [coverColor, setCoverColor] = useState(DIARY_COLOR_PALETTE[0]);
   const [diaryStyle, setDiaryStyle] = useState<DiaryStyleId>('none');
+  const scrollRef = useRef<ScrollView>(null);
+  const nameFocused = useRef(false);
+
+  useEffect(() => {
+    const subscription = Keyboard.addListener('keyboardDidShow', () => {
+      if (!nameFocused.current) return;
+      scrollRef.current?.scrollToEnd({ animated: true });
+    });
+    return () => subscription.remove();
+  }, []);
 
   useEffect(() => {
     if (!visible || !diary) return;
@@ -49,11 +59,11 @@ export function EditDiarySheet({ visible, diary, isSaving, onClose, onSave }: Ed
     <BottomSheet visible={visible} onClose={onClose} height="90%" maxHeight="90%">
       <View style={styles.content}>
         <ScrollView
+          ref={scrollRef}
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets
         >
           <DiaryStyleCarousel
             color={coverColor}
@@ -87,6 +97,8 @@ export function EditDiarySheet({ visible, diary, isSaving, onClose, onSave }: Ed
             returnKeyType="done"
             onSubmitEditing={handleSave}
             accessibilityLabel="Diary name"
+            onFocus={() => { nameFocused.current = true; }}
+            onBlur={() => { nameFocused.current = false; }}
           />
 
           <View style={styles.saveButton}>
