@@ -122,14 +122,6 @@ class EntryIngestionQueueService:
         """Process messages currently stored in the entry ingestion DLQ."""
         return await self.process_queue(queue_name=self.dlq_name)
 
-    async def enqueue_ready_entries(self) -> None:
-        """Incrementally enqueue new, changed and historical entries."""
-        response = (self.supabase.table(DatabaseTables.VISIBLE_ENTRIES.value).select("id")
-                    .eq("queue_status", "ready").order("created_at").order("id")
-                    .limit(self.batch_size).execute())
-        for entry in response.data or []:
-            await self.enqueue_entry(entry)
-
     async def _process_message(
         self,
         message: Dict[str, Any],
