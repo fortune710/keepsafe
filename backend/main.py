@@ -14,12 +14,6 @@ from schedulers.spotify_sync_scheduler import SpotifySyncScheduler
 import logging
 import utils.logging  # Register the shared PostHog log handler.
 
-# Configure logging
-logging.basicConfig(
-    level=settings.LOG_LEVEL,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-)
-
 logger = logging.getLogger(__name__)
 
 app = FastAPI(

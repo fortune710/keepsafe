@@ -35,8 +35,14 @@ class StructuredLoggingHandler(LoggingHandler):
 
 
 log_level = getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO)
+logging.basicConfig(
+    level=log_level,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+)
 handler = StructuredLoggingHandler(level=log_level, logger_provider=logger_provider)
-logging.getLogger().addHandler(handler)
+root_logger = logging.getLogger()
+root_logger.setLevel(log_level)
+root_logger.addHandler(handler)
 
 
 class Logger:
