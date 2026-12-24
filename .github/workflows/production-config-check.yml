@@ -37,12 +37,40 @@ jobs:
         run: |
           NODE_PATH="$RUNNER_TEMP/webhook-pgtest/node_modules" node frontend/supabase/tests/streak_timezone.cjs
 
+      - name: Test entry embedding migration and queue handoff
+        run: |
+          set -euo pipefail
+          docker run -d --rm --name keepsafe-embedding-test -e POSTGRES_PASSWORD=local-test-password public.ecr.aws/supabase/postgres:17.6.1.105
+          trap 'docker rm -f keepsafe-embedding-test >/dev/null 2>&1 || true' EXIT
+          database_ready=false
+          for attempt in $(seq 1 60); do
+            # The entrypoint starts and stops a temporary socket-only server during initialization.
+            # Wait for initialization to finish and the final server to accept TCP connections.
+            if [[ "$(docker logs keepsafe-embedding-test 2>&1)" == *"PostgreSQL init process complete; ready for start up."* ]] &&
+               docker exec keepsafe-embedding-test pg_isready -h 127.0.0.1 -U postgres; then
+              database_ready=true
+              break
+            fi
+            echo "Waiting for test database initialization ($attempt/60)"
+            sleep 1
+          done
+          if [[ "$database_ready" != true ]]; then
+            echo "Test database did not become ready after initialization" >&2
+            docker logs keepsafe-embedding-test >&2 || true
+            exit 1
+          fi
+          docker exec keepsafe-embedding-test createdb -U postgres embedding_ci
+          docker exec -i keepsafe-embedding-test psql -v ON_ERROR_STOP=1 -U postgres -d embedding_ci < backend/tests/integration/entry_embedding_setup.sql
+          docker exec -i keepsafe-embedding-test psql -v ON_ERROR_STOP=1 -U postgres -d embedding_ci < frontend/supabase/migrations/20261224010000_entry_embedding_pipeline.sql
+          docker exec -i keepsafe-embedding-test psql -v ON_ERROR_STOP=1 -U postgres -d embedding_ci < backend/tests/integration/entry_embedding_verify.sql
+
       - name: Render validation environment
         env:
           SUPABASE_URL: https://example.supabase.co
           SUPABASE_KEY: placeholder
           GOOGLE_GENERATIVE_AI_API_KEY: placeholder
           PINECONE_API_KEY: placeholder
+          TWELVELABS_API_KEY: placeholder
           REDIS_PASSWORD: placeholder
           REDIS_URL: rediss://redis.example.com:6379/0
           SENDGRID_API_KEY: placeholder

@@ -41,3 +41,19 @@ def get_pinecone_index():
     
     return client.Index(index_name)
 
+
+def get_embedding_index():
+    """Return the separate 512-dimensional Marengo index."""
+    client = get_pinecone_client()
+    name = settings.TWELVELABS_PINECONE_INDEX_NAME
+    if name not in [index.name for index in client.list_indexes()]:
+        client.create_index(
+            name=name,
+            dimension=512,
+            metric="cosine",
+            spec=ServerlessSpec(cloud="aws", region=settings.PINECONE_ENVIRONMENT or "us-east-1"),
+        )
+    elif client.describe_index(name).dimension != 512:
+        raise ValueError("TwelveLabs index must have 512 dimensions")
+    return client.Index(name)
+

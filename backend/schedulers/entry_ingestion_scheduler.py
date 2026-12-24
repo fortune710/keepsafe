@@ -1,11 +1,13 @@
+import logging
+
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 
 from queue_constants import ENTRY_INGESTION_INTERVAL_MINUTES
 from services.queues.entry_ingestion_queue_service import EntryIngestionQueueService
-from utils.logging import Logger
-
-logger = Logger("EntryIngestionScheduler")
+from services.queues.embedding_status_queue_service import EmbeddingStatusQueueService, EntryEmbeddingRepository
+from config.pinecone_client import get_embedding_index
+logger = logging.getLogger(__name__)
 
 
 class EntryIngestionScheduler:
@@ -19,7 +21,7 @@ class EntryIngestionScheduler:
 
     def start(self):
         if self.is_running:
-            logger.warning("Entry ingestion scheduler is already running", {"job_id": "process_entry_ingestion_queue"})
+            logger.warning("Entry ingestion scheduler is already running", extra={"job_id": "process_entry_ingestion_queue"})
             return
 
         self.scheduler.add_job(
@@ -28,28 +30,61 @@ class EntryIngestionScheduler:
             id="process_entry_ingestion_queue",
             name="Process Entry Ingestion Queue",
             replace_existing=True,
+            misfire_grace_time=60,
+            coalesce=True,
+        )
+        self.scheduler.add_job(
+            self._process_status_job,
+            trigger=IntervalTrigger(minutes=self.interval_minutes),
+            id="process_embedding_status_queue",
+            name="Process Embedding Status Queue",
+            replace_existing=True,
+            misfire_grace_time=60,
+            coalesce=True,
         )
         self.scheduler.start()
         self.is_running = True
         logger.info(
             "Entry ingestion scheduler started",
-            {"job_id": "process_entry_ingestion_queue", "interval_minutes": self.interval_minutes},
+            extra={"job_id": "process_entry_ingestion_queue", "interval_minutes": self.interval_minutes},
         )
 
     def stop(self):
         if not self.is_running:
-            logger.warning("Entry ingestion scheduler is not running", {"job_id": "process_entry_ingestion_queue"})
+            logger.warning("Entry ingestion scheduler is not running", extra={"job_id": "process_entry_ingestion_queue"})
             return
 
         self.scheduler.shutdown(wait=True)
         self.is_running = False
-        logger.info("Entry ingestion scheduler stopped", {"job_id": "process_entry_ingestion_queue"})
+        logger.info("Entry ingestion scheduler stopped", extra={"job_id": "process_entry_ingestion_queue"})
 
     async def _process_queue_job(self):
         try:
-            logger.info("Starting scheduled entry ingestion queue processing", {"job_id": "process_entry_ingestion_queue"})
+            logger.info("Starting scheduled entry ingestion queue processing", extra={"job_id": "process_entry_ingestion_queue"})
+            await self.entry_ingestion_service.enqueue_ready_entries()
             await self.entry_ingestion_service.process_dlq()
             stats = await self.entry_ingestion_service.process_queue()
-            logger.info("Scheduled entry ingestion processing completed", {"job_id": "process_entry_ingestion_queue", "stats": stats})
-        except Exception as exc:
-            logger.error("Scheduled entry ingestion processing failed", {"job_id": "process_entry_ingestion_queue", "error": str(exc)})
+            logger.info("Scheduled entry ingestion processing completed", extra={"job_id": "process_entry_ingestion_queue", "stats": stats})
+        except Exception:
+            logger.exception("Scheduled entry ingestion processing failed", extra={"job_id": "process_entry_ingestion_queue"})
+
+    async def _process_status_job(self):
+        """Poll provider tasks independently of potentially slow submissions."""
+        try:
+            class LazyIndex:
+                def upsert(self, **kwargs):
+                    return get_embedding_index().upsert(**kwargs)
+
+                def delete(self, **kwargs):
+                    return get_embedding_index().delete(**kwargs)
+
+            service = self.entry_ingestion_service
+            status_service = EmbeddingStatusQueueService(
+                queue=service.queue_service,
+                provider=service.ingestion_service,
+                repository=EntryEmbeddingRepository(service.supabase),
+                index=LazyIndex(),
+            )
+            await status_service.process_queue()
+        except Exception:
+            logger.exception("Scheduled embedding status processing failed", extra={"job_id": "process_embedding_status_queue"})

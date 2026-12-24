@@ -10,9 +10,11 @@ from pydantic import BaseModel
 from utils.logging import Logger
 
 from models import FriendSummary, SearchResult
-from agents.embedding_model_factory import EmbeddingModel, EmbeddingProvider
+from services.twelvelabs_ingestion import TwelveLabsClient
+from config import settings
+from database.tables import DatabaseTables
 from agents.model_factory import AgentModel, ModelProvider
-from config.pinecone_client import get_pinecone_index
+from config.pinecone_client import get_embedding_index
 from config.supabase_client import get_supabase_client
 from utils.datetime_utils import iso_to_unix_epoch
 
@@ -38,8 +40,8 @@ class SearchAgent:
 
     def __init__(self) -> None:
         self._model = AgentModel(ModelProvider.GEMINI).bind_tools([route_search])
-        self._embedding_model = EmbeddingModel(EmbeddingProvider.GOOGLE)
-        self._pinecone_index = get_pinecone_index()
+        self._embedding_model = TwelveLabsClient(settings.TWELVELABS_API_KEY)
+        self._pinecone_index = get_embedding_index()
         self._supabase = get_supabase_client()
 
     async def _decide_tools(self, query: str) -> Dict[str, bool]:
@@ -235,9 +237,6 @@ class SearchAgent:
 
         pinecone_filter: Dict[str, Any] = {}
 
-        # Add user_id to cfg if not present and ensure it's the calling user's id
-        cfg["user_id"] = user_id
-
         # Types -> metadata.type $in [...]
         types = cfg.get("types") or []
         if isinstance(types, list):
@@ -268,10 +267,6 @@ class SearchAgent:
         if isinstance(friend_ids, list) and friend_ids:
             pinecone_filter["shared_with"] = {"$in": friend_ids}
 
-        # User id -> metadata.user_id == user_id
-        if cfg.get("user_id"):
-            pinecone_filter["user_id"] = cfg["user_id"]
-
         logger.debug(
             "Derived Pinecone filter",
             {"phase": "filters", "pinecone_filter": pinecone_filter},
@@ -299,56 +294,50 @@ class SearchAgent:
         # Query with optional metadata filters; still enforce visibility rules in Python.
         query_kwargs: Dict[str, Any] = {
             "vector": embedding,
-            "top_k": top_k,
+            "top_k": min(top_k * 5, 1000),
             "include_metadata": True,
         }
-        if filters:
-            query_kwargs["filter"] = filters
+        visibility = {"$or": [
+            {"user_id": {"$eq": user_id}},
+            {"shared_with": {"$in": [user_id]}},
+            {"shared_with_everyone": {"$eq": True}},
+        ]}
+        query_kwargs["filter"] = {"$and": [visibility, filters]} if filters else visibility
 
         response = index.query(**query_kwargs)
 
         matches = getattr(response, "matches", None) or []
         results: List[SearchResult] = []
-
+        ids = list(dict.fromkeys(str((getattr(m, "metadata", {}) or {}).get("entry_id")) for m in matches
+                                if (getattr(m, "metadata", {}) or {}).get("entry_id")))
+        if not ids:
+            return results
+        rows = (self._supabase.table(DatabaseTables.VISIBLE_ENTRIES.value).select("*")
+                .in_("id", ids).execute()).data or []
+        current = {str(row["id"]): row for row in rows}
+        seen = set()
         for match in matches:
-            metadata: Dict[str, Any] = getattr(match, "metadata", {}) or {}
-
-            owner_id = metadata.get("user_id")
-            shared_everyone = metadata.get("shared_with_everyone", False)
-            shared_with = metadata.get("shared_with") or []
-
-            # Visibility rules: own entries, public entries, or entries shared with user.
-            if not (
-                owner_id == user_id
-                or shared_everyone
-                or (isinstance(shared_with, list) and user_id in shared_with)
-            ):
+            metadata = getattr(match, "metadata", {}) or {}
+            entry_id = str(metadata.get("entry_id") or "")
+            entry = current.get(entry_id)
+            if not entry or entry_id in seen or entry.get("queue_status") != "complete":
                 continue
-
-            # Attachments are stored as a JSON string in Pinecone metadata; parse to Python.
-            attachments_data = []
-            attachments_str = metadata.get("attachments_json")
-            if isinstance(attachments_str, str):
-                try:
-                    loaded = json.loads(attachments_str)
-                    if isinstance(loaded, list):
-                        attachments_data = loaded
-                except Exception as e:
-                    logger.warning(
-                        "Failed to parse attachments_json",
-                        {"error": str(e)},
-                    )
-            logger.debug("Search result metadata", {"metadata": metadata})
-            result = SearchResult(
-                entry_id=str(metadata.get("entry_id") or getattr(match, "id", "")),
-                user_id=owner_id,
-                type=metadata.get("type"),
-                content_url=metadata.get("content_url"),
-                attachments=attachments_data,
-                created_at=metadata.get("created_at"),
-                description=metadata.get("description"),
-            )
-            results.append(result)
+            if metadata.get("ingestion_revision") != entry.get("ingestion_revision"):
+                continue
+            if not metadata.get("embedding_task_id") or metadata.get("embedding_task_id") != entry.get("embedding_task_id"):
+                continue
+            owner_id = entry.get("user_id")
+            if not (owner_id == user_id or (not entry.get("is_private") and
+                    (entry.get("shared_with_everyone") or user_id in (entry.get("shared_with") or [])))):
+                continue
+            seen.add(entry_id)
+            results.append(SearchResult(
+                entry_id=entry_id, user_id=owner_id, type=entry.get("type"),
+                content_url=entry.get("content_url"), attachments=entry.get("attachments") or [],
+                created_at=entry.get("created_at"), description=entry.get("text_content"),
+            ))
+            if len(results) >= top_k:
+                break
 
         return results
 
@@ -370,9 +359,19 @@ class SearchAgent:
 
         results_lines = []
         for r in results: 
-            line = ""
+            line = f"- {r.type} entry"
+            if r.created_at:
+                line += f" from {r.created_at}"
             if r.description:
                 line += f": {r.description}"
+            for attachment in r.attachments:
+                if attachment.text:
+                    line += f"; {attachment.text}"
+                if attachment.location:
+                    line += f"; location: {attachment.location}"
+                if attachment.music_tag:
+                    tag = attachment.music_tag
+                    line += f"; music: {tag.title or ''} {tag.artist or ''}".rstrip()
             results_lines.append(line)
         results_text = "\n".join(results_lines) or "No matching entries were found."
 
@@ -380,7 +379,7 @@ class SearchAgent:
             "You are a helpful assistant for a personal memory app called KeepSafe.\n"
             "Summarize search results and related friend information in a warm, concise, "
             "and easy-to-understand way. Do not expose raw user or entry IDs unless useful; prefer "
-            "human-friendly wording."
+            "human-friendly wording. Use only supplied entry details; never infer or describe the media content."
         )
 
         user_prompt = (
