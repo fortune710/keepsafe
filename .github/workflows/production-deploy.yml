@@ -99,6 +99,7 @@ jobs:
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
           GOOGLE_GENERATIVE_AI_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_KEY }}
           PINECONE_API_KEY: ${{ secrets.PINECONE_API_KEY }}
+          TWELVELABS_API_KEY: ${{ secrets.TWELVELABS_API_KEY }}
           REDIS_URL: ${{ secrets.REDIS_URL }}
           REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
           SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
@@ -147,6 +148,7 @@ jobs:
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
           COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
           PINECONE_API_KEY: ${{ secrets.PINECONE_API_KEY }}
+          TWELVELABS_API_KEY: ${{ secrets.TWELVELABS_API_KEY }}
           REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
           REDIS_URL: ${{ secrets.REDIS_URL }}
           SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
@@ -154,6 +156,7 @@ jobs:
           SENDGRID_FROM_NAME: ${{ secrets.SENDGRID_FROM_NAME }}
           ENTRY_REPORT_NOTIFICATION_TO_EMAIL: ${{ secrets.ENTRY_REPORT_NOTIFICATION_TO_EMAIL }}
           PINECONE_INDEX_NAME: ${{ vars.PINECONE_INDEX_NAME }}
+          TWELVELABS_PINECONE_INDEX_NAME: ${{ vars.TWELVELABS_PINECONE_INDEX_NAME }}
           POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
           POSTHOG_HOST: ${{ secrets.POSTHOG_HOST }}
           SUPABASE_WEBHOOK_SECRET: ${{ secrets.SUPABASE_WEBHOOK_SECRET }}

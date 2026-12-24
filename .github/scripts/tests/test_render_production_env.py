@@ -11,13 +11,21 @@ ROOT = Path(__file__).resolve().parents[3]
 RENDERER = ROOT / '.github/scripts/render-production-env.py'
 REQUIRED = (
     'SUPABASE_URL', 'SUPABASE_KEY', 'GOOGLE_GENERATIVE_AI_API_KEY',
-    'PINECONE_API_KEY', 'REDIS_PASSWORD', 'REDIS_URL', 'SENDGRID_API_KEY',
+    'PINECONE_API_KEY', 'TWELVELABS_API_KEY', 'REDIS_PASSWORD', 'REDIS_URL', 'SENDGRID_API_KEY',
     'SENDGRID_FROM_EMAIL', 'SENDGRID_FROM_NAME',
     'ENTRY_REPORT_NOTIFICATION_TO_EMAIL', 'SUPABASE_WEBHOOK_SECRET',
 )
 
 
 class RenderProductionEnvTests(unittest.TestCase):
+    def test_twelvelabs_key_is_required_and_rendered(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'env'
+            env = {key: 'placeholder' for key in REQUIRED}
+            env['TWELVELABS_API_KEY'] = 'twelve-test-key'
+            subprocess.run([sys.executable, str(RENDERER), str(output)], env=env, check=True)
+            self.assertIn('TWELVELABS_API_KEY="twelve-test-key"', output.read_text())
+
     def test_deployment_workflow_reads_optional_settings_from_secrets(self):
         workflow = (ROOT / '.github/workflows/production-deploy.yml').read_text()
         for name in (
