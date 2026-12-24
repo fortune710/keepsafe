@@ -36,6 +36,7 @@ export function SharedPreviewProvider({ children }: { children: React.ReactNode 
   const [transitioning, setTransitioning] = useState(false);
   const root = useRef<View>(null);
   const prepared = useRef(false);
+  const transitionGeneration = useRef(0);
   const lastTarget = useRef<PreviewRect | null>(null);
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
   const progress = useSharedValue(0);
@@ -51,19 +52,39 @@ export function SharedPreviewProvider({ children }: { children: React.ReactNode 
     setSource(rect);
   }, []);
 
+  const reset = useCallback(() => {
+    transitionGeneration.current += 1;
+    prepared.current = false;
+    lastTarget.current = null;
+    cancelAnimation(targetX); cancelAnimation(targetY); cancelAnimation(scaleX); cancelAnimation(scaleY);
+    cancelAnimation(progress); cancelAnimation(previewOpacity);
+    progress.value = 0;
+    previewOpacity.value = 1;
+    chromeOpacity.value = withTiming(1, { duration: 120 });
+    setVisible(true); setInteractive(true); setTransitioning(false);
+  }, [progress, previewOpacity, chromeOpacity, targetX, targetY, scaleX, scaleY]);
+
   const prepare = useCallback(() => {
+    const generation = ++transitionGeneration.current;
     setTransitioning(true);
     setInteractive(false);
     return new Promise<boolean>((resolve) => {
       chromeOpacity.value = withTiming(0, { duration: 60 }, (finished) => {
         runOnJS(resolve)(Boolean(finished));
       });
-    }).then((finished) => { prepared.current = finished; return finished; });
-  }, [chromeOpacity]);
+    }).then((finished) => {
+      if (generation !== transitionGeneration.current) return false;
+      if (!finished) { reset(); return false; }
+      prepared.current = true;
+      return true;
+    });
+  }, [chromeOpacity, reset]);
 
   const animateTo = useCallback((target: PreviewRect, onComplete: () => void) => {
     const source = sourceRef.current;
     if (!source || !source.width || !source.height || !target.width || !target.height) return false;
+    const generation = ++transitionGeneration.current;
+    const complete = () => { if (generation === transitionGeneration.current) onComplete(); };
     lastTarget.current = target;
     targetX.value = target.x + target.width / 2 - source.x - source.width / 2;
     targetY.value = target.y + target.height / 2 - source.y - source.height / 2;
@@ -77,24 +98,28 @@ export function SharedPreviewProvider({ children }: { children: React.ReactNode 
     prepared.current = false;
     chromeOpacity.value = withTiming(0, { duration: delay });
     progress.value = withDelay(delay, withTiming(1, { duration: 350 }, (finished) => {
-      if (finished) runOnJS(onComplete)();
+      if (finished) runOnJS(complete)();
     }));
     return true;
   }, [progress, targetX, targetY, scaleX, scaleY, previewOpacity, chromeOpacity]);
 
   const animateBack = useCallback((onComplete: () => void) => {
     if (!sourceRef.current) return false;
+    const generation = ++transitionGeneration.current;
+    const complete = () => { if (generation === transitionGeneration.current) onComplete(); };
     setVisible(true);
     previewOpacity.value = 1;
     setInteractive(false);
     progress.value = withTiming(0, { duration: 350 }, (finished) => {
-      if (finished) runOnJS(onComplete)();
+      if (finished) runOnJS(complete)();
     });
     return true;
   }, [progress, previewOpacity]);
   const settleAt = useCallback((target: PreviewRect, onComplete: () => void) => {
     const source = sourceRef.current;
     if (!source || !source.width || !source.height || !target.width || !target.height) return false;
+    const generation = transitionGeneration.current;
+    const complete = () => { if (generation === transitionGeneration.current) onComplete(); };
     const previous = lastTarget.current;
     lastTarget.current = target;
     if (previous && Math.abs(previous.x - target.x) < 1 && Math.abs(previous.y - target.y) < 1 && Math.abs(previous.width - target.width) < 1 && Math.abs(previous.height - target.height) < 1) {
@@ -106,18 +131,19 @@ export function SharedPreviewProvider({ children }: { children: React.ReactNode 
     scaleX.value = withTiming(target.width / source.width, config);
     scaleY.value = withTiming(target.height / source.height, config);
     targetY.value = withTiming(target.y + target.height / 2 - source.y - source.height / 2, config, (finished) => {
-      if (finished) runOnJS(onComplete)();
+      if (finished) runOnJS(complete)();
     });
     return true;
   }, [targetX, targetY, scaleX, scaleY]);
   const hide = useCallback((immediate = false) => {
+    const generation = transitionGeneration.current;
+    const finishHide = () => { if (generation === transitionGeneration.current) setVisible(false); };
     setInteractive(false);
     if (immediate) { previewOpacity.value = 0; setVisible(false); return; }
     previewOpacity.value = withTiming(0, { duration: 100 }, (finished) => {
-      if (finished) runOnJS(setVisible)(false);
+      if (finished) runOnJS(finishHide)();
     });
   }, [previewOpacity]);
-  const reset = useCallback(() => { prepared.current = false; lastTarget.current = null; cancelAnimation(targetX); cancelAnimation(targetY); cancelAnimation(scaleX); cancelAnimation(scaleY); progress.value = 0; previewOpacity.value = 1; chromeOpacity.value = withTiming(1, { duration: 120 }); setVisible(true); setInteractive(true); setTransitioning(false); }, [progress, previewOpacity, chromeOpacity, targetX, targetY, scaleX, scaleY]);
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: previewOpacity.value,
     transform: [
