@@ -63,6 +63,8 @@ jobs:
           docker exec -i keepsafe-embedding-test psql -v ON_ERROR_STOP=1 -U postgres -d embedding_ci < backend/tests/integration/entry_embedding_setup.sql
           docker exec -i keepsafe-embedding-test psql -v ON_ERROR_STOP=1 -U postgres -d embedding_ci < frontend/supabase/migrations/20261224010000_entry_embedding_pipeline.sql
           docker exec -i keepsafe-embedding-test psql -v ON_ERROR_STOP=1 -U postgres -d embedding_ci < backend/tests/integration/entry_embedding_verify.sql
+          docker exec -i keepsafe-embedding-test psql -v ON_ERROR_STOP=1 -U postgres -d embedding_ci < frontend/supabase/migrations/20261224020000_event_driven_entry_reingestion.sql
+          docker exec -i keepsafe-embedding-test psql -v ON_ERROR_STOP=1 -U postgres -d embedding_ci < backend/tests/integration/entry_event_driven_verify.sql
 
       - name: Render validation environment
         env:
