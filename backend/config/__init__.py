@@ -51,11 +51,15 @@ class Settings:
 
     # Cohere
     COHERE_API_KEY: str = os.getenv("COHERE_API_KEY", "")
+
+    # TwelveLabs media embeddings
+    TWELVELABS_API_KEY: str = os.getenv("TWELVELABS_API_KEY", "")
     
     # Pinecone
     PINECONE_API_KEY: str = os.getenv("PINECONE_API_KEY", "")
     PINECONE_ENVIRONMENT: str = os.getenv("PINECONE_ENVIRONMENT", "")
     PINECONE_INDEX_NAME: str = os.getenv("PINECONE_INDEX_NAME", "keepsafe-entries")
+    TWELVELABS_PINECONE_INDEX_NAME: str = os.getenv("TWELVELABS_PINECONE_INDEX_NAME", "keepsafe-marengo")
     
     # Server
     PORT: int = int(os.getenv("PORT", "8000"))

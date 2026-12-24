@@ -137,3 +137,9 @@ class QueueService:
             )
             .execute()
         )
+
+    def extend_entry_visibility(self, *, queue_name: str, message_id: int, seconds: int) -> None:
+        """Extend visibility while a long-running entry job is active."""
+        self.supabase.rpc("refresh_entry_queue_visibility", {
+            "p_queue_name": queue_name, "p_message_id": message_id, "p_seconds": seconds,
+        }).execute()

@@ -62,28 +62,10 @@ async def main():
 
     try:
         if worker_type == "ingestion":
-            from services.ingestion_service import create_ingestion_service
-            ingestion_service = create_ingestion_service()
-            entry_id = payload.get("entry_id")
-            
-            # Fetch entry from DB
-            entry_res = supabase.table("entries").select("*").eq("id", entry_id).maybe_single().execute()
-            entry = entry_res.data
-            
-            if not entry:
-                print(f"Warning: Entry {entry_id} not found in DB. Deleting orphaned message.")
-                queue_service.delete_message(queue_name=queue_name, message_id=msg_id)
-                return
-
-            print(f"Processing Ingestion for Entry: {entry_id}...")
-            success = await ingestion_service.ingest_entry(entry)
-            
-            if success:
-                print("Ingestion Succeeded!")
-                supabase.table("entries").update({"is_enqueued": False}).eq("id", entry_id).execute()
-                queue_service.delete_message(queue_name=queue_name, message_id=msg_id)
-            else:
-                raise Exception("Ingestion service returned False")
+            service = EntryIngestionQueueService()
+            stats = {"processed": 0, "succeeded": 0, "failed": 0, "moved_to_dlq": 0, "moved_to_dead": 0}
+            await service._process_message(msg, stats, queue_name)
+            print(f"Submission result: {stats}")
 
         elif worker_type == "dump":
             from services.monthly_dump_service import MonthlyDumpService

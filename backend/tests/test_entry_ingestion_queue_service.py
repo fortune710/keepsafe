@@ -33,55 +33,50 @@ def service(monkeypatch, mock_supabase_client):
         svc = EntryIngestionQueueService()
 
     svc.queue_service = MagicMock()
+    svc.supabase.rpc.return_value.execute.return_value.data = True
     svc.ingestion_service = MagicMock()
-    svc.ingestion_service.ingest_entry = AsyncMock(return_value=True)
+    svc.ingestion_service.submit_entry = AsyncMock(return_value="task-1")
     return svc
 
 
 @pytest.mark.asyncio
-async def test_enqueue_entry_sets_flag_and_sends_message(service, mock_supabase_client):
-    entry = {"id": "entry-1", "is_enqueued": False}
-    service._try_set_entry_enqueued_atomic = MagicMock(return_value=True)
+async def test_enqueue_entry_claims_and_sends_atomically(service, mock_supabase_client):
+    entry = {"id": "entry-1", "queue_status": "ready"}
+    mock_supabase_client.rpc.return_value.execute.return_value.data = True
 
     result = await service.enqueue_entry(entry)
 
     assert result is True
-    service.queue_service.send_message.assert_called_once_with(
-        queue_name="entry_ingestion_queue",
-        message={"entry_id": "entry-1", "operation": "upsert", "failure_count": 0},
-    )
-    service._try_set_entry_enqueued_atomic.assert_called_once_with("entry-1")
+    mock_supabase_client.rpc.assert_called_once_with("enqueue_entry_ingestion", {"p_entry_id": "entry-1"})
 
 
 @pytest.mark.asyncio
 async def test_enqueue_entry_skips_when_already_enqueued(service):
-    service._try_set_entry_enqueued_atomic = MagicMock(return_value=False)
-
-    result = await service.enqueue_entry({"id": "entry-1", "is_enqueued": True})
+    service.supabase.rpc.return_value.execute.return_value.data = False
+    result = await service.enqueue_entry({"id": "entry-1", "queue_status": "processing"})
 
     assert result is True
     service.queue_service.send_message.assert_not_called()
 
 
 @pytest.mark.asyncio
-async def test_enqueue_entry_rolls_back_flag_when_queue_send_fails(service):
-    service._try_set_entry_enqueued_atomic = MagicMock(return_value=True)
-    service._rollback_entry_enqueued_status = MagicMock()
-    service.queue_service.send_message.side_effect = RuntimeError("queue unavailable")
+async def test_enqueue_entry_reports_atomic_claim_failure(service):
+    service.supabase.rpc.side_effect = RuntimeError("queue unavailable")
 
     result = await service.enqueue_entry({"id": "entry-1"})
 
     assert result is False
-    service._rollback_entry_enqueued_status.assert_called_once_with("entry-1")
+    service.queue_service.send_message.assert_not_called()
 
 
 @pytest.mark.asyncio
-async def test_process_queue_ingests_latest_entry_and_clears_enqueued_flag(service, mock_supabase_client):
+async def test_process_queue_submits_latest_entry_and_queues_status_check(service, mock_supabase_client):
     service.queue_service.read_messages.return_value = [
         {"msg_id": 7, "message": json.dumps({"entry_id": "entry-1", "operation": "upsert", "failure_count": 0})}
     ]
     mock_supabase_client.table.return_value.select.return_value.eq.return_value.maybe_single.return_value.execute.return_value.data = {
         "id": "entry-1",
+        "queue_status": "processing",
         "content_url": "https://example.com/file.jpg",
         "type": "photo",
         "user_id": "user-1",
@@ -92,9 +87,12 @@ async def test_process_queue_ingests_latest_entry_and_clears_enqueued_flag(servi
     stats = await service.process_queue()
 
     assert stats == {"processed": 1, "succeeded": 1, "failed": 0, "moved_to_dlq": 0, "moved_to_dead": 0}
-    service.ingestion_service.ingest_entry.assert_awaited_once()
-    service.queue_service.delete_message.assert_called_once_with(queue_name="entry_ingestion_queue", message_id=7)
-    assert mock_supabase_client.table.return_value.update.return_value.eq.return_value.execute.call_count == 1
+    service.ingestion_service.submit_entry.assert_awaited_once()
+    assert service.supabase.rpc.call_args.args[0] == "handoff_entry_embedding"
+    service.queue_service.delete_message.assert_not_called()
+    mock_supabase_client.table.return_value.update.assert_called_once_with(
+        {"embedding_task_id": "task-1", "embedding_task_revision": 0}
+    )
 
 
 @pytest.mark.asyncio
@@ -104,13 +102,14 @@ async def test_process_queue_moves_failed_message_to_dlq(service, mock_supabase_
     ]
     mock_supabase_client.table.return_value.select.return_value.eq.return_value.maybe_single.return_value.execute.return_value.data = {
         "id": "entry-2",
+        "queue_status": "processing",
         "content_url": "https://example.com/file.jpg",
         "type": "photo",
         "user_id": "user-1",
         "shared_with": [],
         "attachments": [],
     }
-    service.ingestion_service.ingest_entry = AsyncMock(return_value=False)
+    service.ingestion_service.submit_entry = AsyncMock(side_effect=RuntimeError("provider unavailable"))
 
     stats = await service.process_queue()
 
@@ -120,7 +119,7 @@ async def test_process_queue_moves_failed_message_to_dlq(service, mock_supabase_
     service.queue_service.delete_message.assert_called_once_with(queue_name="entry_ingestion_queue", message_id=8)
     service.queue_service.send_message.assert_called_once_with(
         queue_name="entry_ingestion_dlq",
-        message={"entry_id": "entry-2", "operation": "upsert", "failure_count": 1},
+        message={"entry_id": "entry-2", "operation": "upsert", "failure_count": 1, "revision": 0},
     )
 
 
@@ -131,27 +130,27 @@ async def test_process_queue_moves_to_dead_queue_after_dlq_limit(service, mock_s
     ]
     mock_supabase_client.table.return_value.select.return_value.eq.return_value.maybe_single.return_value.execute.return_value.data = {
         "id": "entry-3",
+        "queue_status": "processing",
         "content_url": "https://example.com/file.jpg",
         "type": "photo",
         "user_id": "user-1",
         "shared_with": [],
         "attachments": [],
     }
-    service.ingestion_service.ingest_entry = AsyncMock(return_value=False)
+    service.ingestion_service.submit_entry = AsyncMock(side_effect=RuntimeError("provider unavailable"))
 
     stats = await service.process_queue()
 
     assert stats["moved_to_dead"] == 1
     service.queue_service.send_message.assert_called_with(
         queue_name="entry_ingestion_dead_queue",
-        message={"entry_id": "entry-3", "operation": "upsert", "failure_count": 4},
+        message={"entry_id": "entry-3", "operation": "upsert", "failure_count": 4, "revision": 0},
     )
     service.queue_service.delete_message.assert_called_with(
         queue_name="entry_ingestion_queue",
         message_id=9,
     )
-    # is_enqueued should be cleared
-    assert mock_supabase_client.table.return_value.update.return_value.eq.return_value.execute.call_count >= 1
+    mock_supabase_client.rpc.assert_called_with("fail_entry_ingestion", {"p_entry_id": "entry-3", "p_revision": 0})
 
 
 @pytest.mark.asyncio
