@@ -12,7 +12,8 @@ permissions:
 jobs:
   eligibility:
     if: >-
-      github.event.workflow_run.event == 'pull_request_target' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment: production
@@ -39,7 +40,7 @@ jobs:
         if: steps.check.outputs.backend != 'true'
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -70,7 +71,7 @@ jobs:
       group: keepsafe-production-vps
       cancel-in-progress: false
     steps:
-      - name: Verify successful merged-PR migration job
+      - name: Verify successful main-push migration job
         env:
           GH_TOKEN: ${{ github.token }}
           MIGRATION_RUN_ID: ${{ github.event.workflow_run.id }}
@@ -83,7 +84,7 @@ jobs:
       - name: Check out trusted main
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
 
       - name: Capture revision for migration verification and deployment
