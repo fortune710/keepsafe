@@ -6,6 +6,8 @@ import { MusicListItem } from "../music/music-list-item";
 import { Input } from "@/components/ui/input";
 import { scale, verticalScale } from "react-native-size-matters";
 import Skeleton, { SkeletonText } from "@/components/ui/skeleton";
+import { GlassSurface } from "@/components/glass-surface";
+import { Search } from "lucide-react-native";
 
 interface MusicTabProps {
     isLoading: boolean
@@ -81,13 +83,18 @@ export default function MusicTab({ isLoading, musicQuery, searchPending = false,
         <FlatList
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={
+                    <View style={styles.searchBox}>
+                    <GlassSurface intensity={90} tint="light" style={StyleSheet.absoluteFill} pointerEvents="none" />
+                    <Search color="#94A3B8" strokeWidth={3} size={20} style={styles.searchIcon} />
                     <Input
                         value={musicQuery}
                         onChangeText={onMusicQueryChange}
                         placeholder="Enter music tags..."
-                        style={[styles.input]}
+                        style={styles.input}
                         keyboardType="web-search"
+                        accessibilityLabel="Search songs"
                     />
+                    </View>
             }
             ListEmptyComponent={
                 <View style={styles.emptyContainer}>
@@ -142,12 +149,14 @@ function LoadingComponent() {
 
 const styles = StyleSheet.create({
     input: {
-        borderWidth: 1,
-        borderColor: "#E2E8F0",
-        borderRadius: 12,
-        padding: 12,
-        fontSize: 16,
+        borderWidth: 0,
+        paddingVertical: 12,
+        paddingLeft: 48,
+        fontSize: scale(14),
+        fontFamily: 'Figtree-SemiBold',
     },
+    searchBox: { borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: '#E2E8F0', justifyContent: 'center' },
+    searchIcon: { position: 'absolute', left: 16, zIndex: 1 },
     emptyContainer: {
         flex: 1,
         justifyContent: "center",
