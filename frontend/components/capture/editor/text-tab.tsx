@@ -61,7 +61,7 @@ export default function TextTab({ textInput, onTextChange, selectedColor, onColo
       <View testID="editor-tab-content" style={{ height: colorHeight, flexShrink: 1 }}>
       {activeTab === "text" ? (
         <View style={styles.textContent}>
-          <TextInput value={textInput} onChangeText={onTextChange} placeholder="Enter text..." placeholderTextColor="#94A3B8" style={[styles.textInput, { maxHeight: Math.max(100, colorHeight - verticalScale(48)) }]} accessibilityLabel="Text" onFocus={() => setTextFocused(true)} onBlur={() => setTextFocused(false)} multiline scrollEnabled />
+          <TextInput autoFocus value={textInput} onChangeText={onTextChange} placeholder="Enter text..." placeholderTextColor="#94A3B8" style={[styles.textInput, { maxHeight: Math.max(100, colorHeight - verticalScale(48)) }]} accessibilityLabel="Text" onFocus={() => setTextFocused(true)} onBlur={() => setTextFocused(false)} multiline scrollEnabled />
           {textFocused ? <Pressable accessibilityRole="button" accessibilityLabel="Done editing text" onPress={Keyboard.dismiss} style={styles.doneButton}><Text style={styles.doneText}>Done</Text></Pressable> : null}
         </View>
       ) : null}

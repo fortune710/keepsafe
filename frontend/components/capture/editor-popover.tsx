@@ -102,8 +102,9 @@ export default function EditorPopover({
     <BottomSheet
       visible={isVisible}
       onClose={() => onClose(textInput)}
+      height={activeTab === "text" ? "65%" : undefined}
       maxHeight="80%"
-      keyboardBehavior={activeTab === "music" ? "overlay" : "adjust"}
+      keyboardBehavior={activeTab === "music" || activeTab === "text" ? "overlay" : "adjust"}
     >
       <View style={styles.tabContent}>
         {activeTab === "text" ? (

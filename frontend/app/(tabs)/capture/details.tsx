@@ -11,7 +11,6 @@ import {
   Pressable,
   Dimensions,
   ScrollView,
-  ActivityIndicator,
 } from 'react-native';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -42,6 +41,7 @@ import { getDefaultAvatarUrl } from '@/lib/utils';
 import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import MediaCanvas from '@/components/capture/media-canvas';
+import { MediaLoadingPlaceholder } from '@/components/capture/media-loading-placeholder';
 import { useMediaCanvas } from '@/hooks/use-media-canvas';
 import EditorPopover from '@/components/capture/editor-popover';
 import { RenderedMediaCanvasItem } from '@/types/capture';
@@ -71,11 +71,11 @@ const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 // to account for this card's own padding/border and the caption below it.
 const PHOTO_CARD_HEIGHT = SCREEN_HEIGHT * 0.48;
 
-function VideoPreview({ uri }: { uri: string }) {
+function VideoPreview({ uri, onReady }: { uri: string; onReady: () => void }) {
   const player = useVideoPlayer(uri, (instance) => { instance.loop = false; });
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   return <Pressable onPress={() => (isPlaying ? player.pause() : player.play())}>
-    <VideoView style={styles.mediaPreview} player={player} contentFit="cover" />
+    <VideoView style={styles.mediaPreview} player={player} contentFit="cover" onFirstFrameRender={onReady} />
   </Pressable>;
 }
 
@@ -205,7 +205,7 @@ export default function DetailsScreen() {
       });
     }} /></View></SafeAreaView>;
   }
-  if (!transitionComplete) return <SafeAreaView style={styles.container}><View style={styles.header}><BackButton onPress={() => router.back()} /></View><View style={styles.capturePending} accessibilityLabel="Preparing capture"><ActivityIndicator size="large" color={Colors.primary} /><Text>Preparing your capture...</Text></View></SafeAreaView>;
+  if (!transitionComplete) return <SafeAreaView style={styles.container}><View style={styles.header}><BackButton onPress={() => router.back()} /></View><View style={styles.capturePending} accessibilityLabel="Preparing capture" /></SafeAreaView>;
   return <Animated.View style={[{ flex: 1 }, animatedStyle]}><DetailsContent session={session} onPreviewLayout={settlePreview} /></Animated.View>;
 }
 
@@ -234,6 +234,9 @@ function DetailsContent({ session, onPreviewLayout }: { session?: CaptureSession
       facing: facing as any,
     },
   };
+  const [readyPreviewKey, setReadyPreviewKey] = useState<string>();
+  const previewKey = `${capture.type}:${capture.uri}`;
+  const previewReady = readyPreviewKey === previewKey;
 
   const { user } = useAuthContext();
   const { diaries, isLoading: diariesLoading, error: diariesError } = useDiaries();
@@ -400,8 +403,8 @@ function DetailsContent({ session, onPreviewLayout }: { session?: CaptureSession
     if (!type) return;
     pendingAttachment.current = null;
     if (type === 'text') {
-      // Auto-add text with default value
-      const defaultText = 'Enter text';
+      // Keep the input empty so its placeholder is not saved as an attachment.
+      const defaultText = '';
       const defaultStyle = {
         color: '#FFFFFF',
         fontFamily: 'Figtree-Regular',
@@ -427,7 +430,7 @@ function DetailsContent({ session, onPreviewLayout }: { session?: CaptureSession
       currentText !== undefined ? currentText : pendingTextValue;
     if (
       pendingTextItemId !== null &&
-      (textValue === 'Enter text' || !textValue.trim())
+      !textValue.trim()
     ) {
       removeElement(pendingTextItemId);
       setPendingTextItemId(null);
@@ -708,9 +711,7 @@ function DetailsContent({ session, onPreviewLayout }: { session?: CaptureSession
           <View ref={previewRef} collapsable={false} style={styles.photoInner} onLayout={() => {
             previewRef.current?.measureInWindow((x, y, width, height) => onPreviewLayout({ x, y, width, height }));
           }}>
-            {!capture.uri ? (
-              <View style={[styles.mediaPreview, styles.capturePending]} accessibilityLabel="Preparing capture"><ActivityIndicator size="large" color={Colors.primary} /><Text>Preparing your capture...</Text></View>
-            ) : capture?.type === 'photo' ? (
+            {!capture.uri ? null : capture?.type === 'photo' ? (
               <MediaCanvas
                 uri={capture.uri}
                 type="photo"
@@ -719,12 +720,16 @@ function DetailsContent({ session, onPreviewLayout }: { session?: CaptureSession
                 transformsRef={transformsRef}
                 removeElement={removeElement}
                 facing={capture.metadata?.facing}
+                onImageReady={() => setReadyPreviewKey(previewKey)}
               />
             ) : capture?.type === 'video' ? (
-              <VideoPreview uri={capture.uri} />
+              <VideoPreview key={previewKey} uri={capture.uri} onReady={() => setReadyPreviewKey(previewKey)} />
             ) : capture?.type === 'audio' ? (
               <AudioEntry entry={capture} />
             ) : null}
+            {(!capture.uri || ((capture.type === 'photo' || capture.type === 'video') && !previewReady)) && (
+              <MediaLoadingPlaceholder key={`placeholder:${previewKey}`} uri={capture.uri} type={capture.type} facing={capture.metadata?.facing} />
+            )}
           </View>
 
           <TextInput
