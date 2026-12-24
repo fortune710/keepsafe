@@ -60,6 +60,7 @@ jest.mock('lucide-react-native', () => {
         ChevronDown: () => <View />,
         Sparkles: () => <View />,
         Play: () => <View />,
+        Search: () => <View />,
         UserPlus: () => <View />,
         X: () => <View />,
     };

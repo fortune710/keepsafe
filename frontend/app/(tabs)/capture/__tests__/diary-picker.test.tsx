@@ -24,7 +24,11 @@ jest.mock('@/hooks/use-device-location', () => ({ useDeviceLocation: () => ({ lo
 jest.mock('@/providers/capture-provider', () => ({ useCaptureContext: () => ({ setPendingLocationAttachment: jest.fn() }) }));
 jest.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: jest.fn() }) }));
 jest.mock('@/hooks/use-media-canvas', () => ({ useMediaCanvas: () => ({ items: [], viewShotRef: { current: null }, transformsRef: { current: {} } }) }));
-jest.mock('expo-video', () => ({ useVideoPlayer: () => ({ playing: false }), VideoView: () => null }));
+jest.mock('expo-video', () => ({ useVideoPlayer: () => ({ playing: false }), VideoView: ({ onFirstFrameRender }: any) => {
+  const { View } = require('react-native');
+  return <View testID="video-preview" onFirstFrameRender={onFirstFrameRender} />;
+} }));
+jest.mock('expo-video-thumbnails', () => ({ getThumbnailAsync: jest.fn().mockResolvedValue({ uri: 'file://frame.jpg' }) }));
 jest.mock('expo', () => ({ ...jest.requireActual('expo'), useEvent: () => ({ isPlaying: false }) }));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('expo-blur', () => ({ BlurView: () => null }));
@@ -37,7 +41,10 @@ jest.mock('@/components/ui/bottom-sheet', () => ({ BottomSheet: ({ visible, chil
 } }));
 jest.mock('@/src/hooks/use-reduced-motion', () => ({ useReducedMotionPreference: () => true }));
 jest.mock('@/components/back-button', () => ({ BackButton: () => null }));
-jest.mock('@/components/capture/media-canvas', () => () => null);
+jest.mock('@/components/capture/media-canvas', () => ({ onImageReady }: any) => {
+  const { View } = require('react-native');
+  return <View testID="photo-preview" onLoad={onImageReady} />;
+});
 jest.mock('@/components/capture/editor-popover', () => () => null);
 jest.mock('@/components/audio/audio-entry', () => () => null);
 jest.mock('@/components/friends/entry-share-list', () => () => null);
@@ -53,13 +60,28 @@ const diaries = [
 ];
 beforeEach(() => { mockParams = { captureId: 'capture-1', type: 'photo', uri: 'file://photo.jpg', diary_id: 'diary-2' }; mockAutoTransition = true; (useDiaries as jest.Mock).mockClear().mockReturnValue({ diaries, isLoading: false, error: null }); });
 
+test('removes the blurred placeholder when the photo preview is ready', () => {
+  const screen = render(<DetailsScreen />);
+  expect(screen.getByTestId('blurred-media-placeholder')).toBeTruthy();
+  fireEvent(screen.getByTestId('photo-preview'), 'load');
+  expect(screen.queryByTestId('blurred-media-placeholder')).toBeNull();
+});
+
+test('removes the video placeholder after the first frame renders', async () => {
+  mockParams = { ...mockParams, type: 'video', uri: 'file://video.mp4' };
+  const screen = render(<DetailsScreen />);
+  await waitFor(() => expect(screen.getByTestId('blurred-media-placeholder')).toBeTruthy());
+  fireEvent(screen.getByTestId('video-preview'), 'firstFrameRender');
+  expect(screen.queryByTestId('blurred-media-placeholder')).toBeNull();
+});
+
 test('defers queries until the transition ends and disables save while media is finishing', async () => {
   const sessionId = startCaptureSession('photo', 'user-1', 'diary-2');
   mockParams = { sessionId, type: 'photo' };
   mockAutoTransition = false;
   const screen = render(<DetailsScreen />);
   expect(useDiaries).not.toHaveBeenCalled();
-  expect(screen.getByText('Preparing your capture...')).toBeTruthy();
+  expect(screen.getByLabelText('Preparing capture')).toBeTruthy();
   act(() => mockTransitionEnd());
   expect(useDiaries).toHaveBeenCalled();
   expect(screen.getByText('Preparing capture...')).toBeTruthy();
