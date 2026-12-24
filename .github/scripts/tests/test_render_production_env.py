@@ -39,6 +39,8 @@ class RenderProductionEnvTests(unittest.TestCase):
 
     def test_optional_settings_reach_backend_container(self):
         optional_values = {
+            'ENTRY_BACKFILL_ENABLED': 'true',
+            'ENTRY_BACKFILL_BATCH_SIZE': '42',
             'XAI_API_KEY': 'example-xai-key',
             'COHERE_API_KEY': 'example-cohere-key',
             'META_APP_ID': 'example-app-id',

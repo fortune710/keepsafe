@@ -80,7 +80,7 @@ Set `TWELVELABS_API_KEY` and optionally `TWELVELABS_PINECONE_INDEX_NAME` (defaul
 The Marengo index must have 512 dimensions. The legacy Pinecone index remains separate.
 Production deployment validates the TwelveLabs secret before running migrations and deploying.
 
-The scheduler claims `ready` entries, submits direct storage URLs to Marengo 3.5, and hands
+The entries webhook queues new entries. The scheduler processes queued messages, submits direct storage URLs to Marengo 3.5, and hands
 task IDs to the embedding status queue. The status worker polls until ready, stores media and
 attachment vectors, and marks the entry `complete`. A terminal failure marks it `failed`.
 Only `ready` and `failed` entries can be queued. Changes to searchable entry fields increment
@@ -94,14 +94,18 @@ bucket and submitted using a signed URL. The object is removed after the task fi
 Ensure sufficient temporary disk space and a Supabase project upload limit that supports the
 converted file size. The URL must remain accessible to TwelveLabs while it fetches the media.
 
-Search switches to the new index immediately. The scheduler incrementally backfills existing
-entries, so historical search coverage grows as processing completes. Embedding a media file
+Set `ENTRY_BACKFILL_ENABLED=true` to run the one-shot startup backfill. It scans visible
+`ready` and `failed` entries in ID order and enqueues each eligible entry at most once per run.
+`ENTRY_BACKFILL_BATCH_SIZE` controls page size (default 100). Disable the flag after the run.
+Failed entries include permanent errors, so review them before enabling a retry. New entries
+continue through the webhook, and changes or capsule unlocks queue through database triggers.
+Search coverage grows as queued entries finish processing. Embedding a media file
 does not generate a description or transcript. Chat summaries use existing entry text and
 attachments, not invented descriptions of the media.
 
 The database migration runs before the backend deployment. During that transition the old
 backend may fail to process ingestion messages because `is_enqueued` has been removed. Keep
-the interval short; the new scheduler scans `ready` entries after deployment. The migration
+the interval short; enable the startup backfill to collect missed entries after deployment. The migration
 and backend version should be rolled forward together. Because the two models produce
 incompatible vectors, rolling back search requires restoring the previous backend and schema
 and using the legacy index; backfilled Marengo vectors cannot be reused by the old model.

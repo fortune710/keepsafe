@@ -7,6 +7,8 @@ from queue_constants import ENTRY_INGESTION_INTERVAL_MINUTES
 from services.queues.entry_ingestion_queue_service import EntryIngestionQueueService
 from services.queues.embedding_status_queue_service import EmbeddingStatusQueueService, EntryEmbeddingRepository
 from config.pinecone_client import get_embedding_index
+from config import settings
+from services.entry_backfill_service import EntryBackfillService
 logger = logging.getLogger(__name__)
 
 
@@ -42,6 +44,12 @@ class EntryIngestionScheduler:
             misfire_grace_time=60,
             coalesce=True,
         )
+        if settings.ENTRY_BACKFILL_ENABLED:
+            self.scheduler.add_job(
+                self._run_backfill, trigger="date", id="entry_startup_backfill",
+                name="Enqueue existing entries for ingestion", replace_existing=True,
+                misfire_grace_time=None,
+            )
         self.scheduler.start()
         self.is_running = True
         logger.info(
@@ -61,12 +69,19 @@ class EntryIngestionScheduler:
     async def _process_queue_job(self):
         try:
             logger.info("Starting scheduled entry ingestion queue processing", extra={"job_id": "process_entry_ingestion_queue"})
-            await self.entry_ingestion_service.enqueue_ready_entries()
             await self.entry_ingestion_service.process_dlq()
             stats = await self.entry_ingestion_service.process_queue()
             logger.info("Scheduled entry ingestion processing completed", extra={"job_id": "process_entry_ingestion_queue", "stats": stats})
         except Exception:
             logger.exception("Scheduled entry ingestion processing failed", extra={"job_id": "process_entry_ingestion_queue"})
+
+    async def _run_backfill(self):
+        try:
+            await EntryBackfillService(
+                self.entry_ingestion_service.supabase, batch_size=settings.ENTRY_BACKFILL_BATCH_SIZE
+            ).run()
+        except Exception:
+            logger.exception("Entry startup backfill failed")
 
     async def _process_status_job(self):
         """Poll provider tasks independently of potentially slow submissions."""

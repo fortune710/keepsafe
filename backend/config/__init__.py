@@ -61,6 +61,10 @@ class Settings:
     PINECONE_INDEX_NAME: str = os.getenv("PINECONE_INDEX_NAME", "keepsafe-entries")
     TWELVELABS_PINECONE_INDEX_NAME: str = os.getenv("TWELVELABS_PINECONE_INDEX_NAME", "keepsafe-marengo")
     
+    # Optional one-shot ingestion backfill at server startup.
+    ENTRY_BACKFILL_ENABLED: bool = os.getenv("ENTRY_BACKFILL_ENABLED", "false").lower() in {"1", "true", "yes", "on"}
+    ENTRY_BACKFILL_BATCH_SIZE: int = max(1, _get_int_env("ENTRY_BACKFILL_BATCH_SIZE", 100))
+
     # Server
     PORT: int = int(os.getenv("PORT", "8000"))
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
