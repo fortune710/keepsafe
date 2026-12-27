@@ -37,6 +37,24 @@ class RenderProductionEnvTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIn(f'{name}: ${{{{ secrets.{name} }}}}', workflow)
 
+    def test_backfill_flag_uses_secret_with_false_fallback(self):
+        workflow = (ROOT / '.github/workflows/production-deploy.yml').read_text()
+        self.assertIn("ENTRY_BACKFILL_ENABLED: ${{ secrets.ENTRY_BACKFILL_ENABLED || 'false' }}", workflow)
+
+    def test_backfill_defaults_to_disabled_in_compose(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'env'
+            env = {key: 'placeholder' for key in REQUIRED}
+            env['PATH'] = os.environ['PATH']
+            subprocess.run([sys.executable, str(RENDERER), str(output)], env=env, check=True)
+            result = subprocess.run(
+                ['docker', 'compose', '--env-file', str(output), '-f', str(ROOT / 'compose.production.yaml'),
+                 'config', '--format', 'json'],
+                env={'PATH': os.environ['PATH']}, check=True, capture_output=True, text=True,
+            )
+            backend_environment = json.loads(result.stdout)['services']['backend']['environment']
+            self.assertEqual(backend_environment['ENTRY_BACKFILL_ENABLED'], 'false')
+
     def test_optional_settings_reach_backend_container(self):
         optional_values = {
             'ENTRY_BACKFILL_ENABLED': 'true',
