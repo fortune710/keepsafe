@@ -96,7 +96,10 @@ converted file size. The URL must remain accessible to TwelveLabs while it fetch
 
 Set `ENTRY_BACKFILL_ENABLED=true` to run the one-shot startup backfill. It scans visible
 `ready` and `failed` entries in ID order and enqueues each eligible entry at most once per run.
-`ENTRY_BACKFILL_BATCH_SIZE` controls page size (default 100). Disable the flag after the run.
+`ENTRY_BACKFILL_BATCH_SIZE` controls page size (default 100). For production, set the GitHub
+Actions secret `ENTRY_BACKFILL_ENABLED` to `true`; the deployment workflow defaults it to
+`false` when the secret is absent. After the run, set the secret to `false` and deploy
+the updated configuration so future backend restarts do not repeat the backfill.
 Failed entries include permanent errors, so review them before enabling a retry. New entries
 continue through the webhook, and changes or capsule unlocks queue through database triggers.
 Search coverage grows as queued entries finish processing. Embedding a media file
